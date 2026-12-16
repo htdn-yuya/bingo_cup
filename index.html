@@ -82,8 +82,15 @@
       background: rgba(212, 175, 55, 0.24);
     }
 
-    .icon-btn:active {
+    .icon-btn:active:not(:disabled) {
       transform: scale(0.96);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(0.65);
+      box-shadow: none;
     }
 
     .icon-btn.bingo-shout-btn {
@@ -3049,19 +3056,46 @@
         stopHoofSounds();
         if (!state.soundEnabled) return;
 
+        const playHtmlFallback = () => {
+          if (!state.soundEnabled || isBlackoutTriggered || getActiveScreenName() !== 'race' || hoofCtrl) return;
+          try {
+            const a = new Audio(ASSET_AUDIO.hoof);
+            a.loop = true;
+            a.volume = 0.72;
+            const ctrl = {
+              stop() {
+                try { a.pause(); a.currentTime = 0; } catch (e) { }
+              }
+            };
+            hoofCtrl = ctrl;
+            let fellBack = false;
+            const onErr = () => {
+              if (fellBack || hoofCtrl !== ctrl) return;
+              fellBack = true;
+              hoofCtrl = null;
+              startSynthHoofSounds();
+            };
+            a.addEventListener('error', onErr, { once: true });
+            const p = a.play();
+            if (p && typeof p.catch === 'function') p.catch(onErr);
+          } catch (e) {
+            startSynthHoofSounds();
+          }
+        };
+
         const cached = decodedBuffers.hoof;
         if (cached && audioCtx) {
           hoofCtrl = playWebAudioBuffer(cached, { loop: true, volume: 0.72 });
-          return;
+          if (hoofCtrl) return;
         }
 
         ensureDecodedBuffer('hoof').then(buf => {
-          if (!state.soundEnabled || isBlackoutTriggered || getActiveScreenName() !== 'race') return;
+          if (!state.soundEnabled || isBlackoutTriggered || getActiveScreenName() !== 'race' || hoofCtrl) return;
           if (buf && audioCtx) {
             hoofCtrl = playWebAudioBuffer(buf, { loop: true, volume: 0.72 });
-          } else {
-            startSynthHoofSounds();
+            if (hoofCtrl) return;
           }
+          playHtmlFallback();
         });
       }
 
@@ -3113,6 +3147,51 @@
         stopCrowdAmbience();
         if (!state.soundEnabled) return;
 
+        const playHtmlFallback = () => {
+          if (!state.soundEnabled || isBlackoutTriggered || getActiveScreenName() !== 'race' || cheerCtrl) return;
+          try {
+            const a = new Audio(ASSET_AUDIO.cheer);
+            a.loop = true;
+            a.volume = 0.35;
+            let fadeTimer = null;
+            const ctrl = {
+              stop() {
+                if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+                try { a.pause(); a.currentTime = 0; } catch (e) { }
+              }
+            };
+            cheerCtrl = ctrl;
+            let fellBack = false;
+            const onErr = () => {
+              if (fellBack || cheerCtrl !== ctrl) return;
+              fellBack = true;
+              ctrl.stop();
+              cheerCtrl = null;
+              startSynthCrowdAmbience(durationSec);
+            };
+            a.addEventListener('error', onErr, { once: true });
+            const p = a.play();
+            if (p && typeof p.then === 'function') {
+              p.then(() => {
+                if (cheerCtrl !== ctrl) { ctrl.stop(); return; }
+                const startT = performance.now();
+                const totalMs = Math.max(1000, durationSec * 1000);
+                fadeTimer = setInterval(() => {
+                  if (cheerCtrl !== ctrl) {
+                    clearInterval(fadeTimer);
+                    fadeTimer = null;
+                    return;
+                  }
+                  const ratio = Math.min(1, (performance.now() - startT) / totalMs);
+                  a.volume = Math.min(0.88, 0.35 + ratio * 0.53);
+                }, 120);
+              }).catch(onErr);
+            }
+          } catch (e) {
+            startSynthCrowdAmbience(durationSec);
+          }
+        };
+
         const cached = decodedBuffers.cheer;
         if (cached && audioCtx) {
           cheerCtrl = playWebAudioBuffer(cached, {
@@ -3121,11 +3200,11 @@
             fadeTo: 0.88,
             fadeDurationSec: Math.max(1.0, durationSec)
           });
-          return;
+          if (cheerCtrl) return;
         }
 
         ensureDecodedBuffer('cheer').then(buf => {
-          if (!state.soundEnabled || isBlackoutTriggered || getActiveScreenName() !== 'race') return;
+          if (!state.soundEnabled || isBlackoutTriggered || getActiveScreenName() !== 'race' || cheerCtrl) return;
           if (buf && audioCtx) {
             cheerCtrl = playWebAudioBuffer(buf, {
               loop: true,
@@ -3133,9 +3212,9 @@
               fadeTo: 0.88,
               fadeDurationSec: Math.max(1.0, durationSec)
             });
-          } else {
-            startSynthCrowdAmbience(durationSec);
+            if (cheerCtrl) return;
           }
+          playHtmlFallback();
         });
       }
 
@@ -3172,19 +3251,46 @@
         stopDrumroll();
         if (!state.soundEnabled) return;
 
+        const playHtmlFallback = () => {
+          if (!state.soundEnabled || !blackoutOverlay.classList.contains('active') || drumrollCtrl) return;
+          try {
+            const a = new Audio(ASSET_AUDIO.drumroll);
+            a.loop = true;
+            a.volume = 0.82;
+            const ctrl = {
+              stop() {
+                try { a.pause(); a.currentTime = 0; } catch (e) { }
+              }
+            };
+            drumrollCtrl = ctrl;
+            let fellBack = false;
+            const onErr = () => {
+              if (fellBack || drumrollCtrl !== ctrl) return;
+              fellBack = true;
+              drumrollCtrl = null;
+              playSynthDrumroll(durationSec);
+            };
+            a.addEventListener('error', onErr, { once: true });
+            const p = a.play();
+            if (p && typeof p.catch === 'function') p.catch(onErr);
+          } catch (e) {
+            playSynthDrumroll(durationSec);
+          }
+        };
+
         const cached = decodedBuffers.drumroll;
         if (cached && audioCtx) {
           drumrollCtrl = playWebAudioBuffer(cached, { loop: true, volume: 0.82 });
-          return;
+          if (drumrollCtrl) return;
         }
 
         ensureDecodedBuffer('drumroll').then(buf => {
-          if (!state.soundEnabled || !blackoutOverlay.classList.contains('active')) return;
+          if (!state.soundEnabled || !blackoutOverlay.classList.contains('active') || drumrollCtrl) return;
           if (buf && audioCtx) {
             drumrollCtrl = playWebAudioBuffer(buf, { loop: true, volume: 0.82 });
-          } else {
-            playSynthDrumroll(durationSec);
+            if (drumrollCtrl) return;
           }
+          playHtmlFallback();
         });
       }
 
@@ -3424,9 +3530,25 @@
         saveState();
       }
 
+      function getActiveReachNumbers() {
+        return state.reachNumbers.filter(n => state.remainingNumbers.includes(n));
+      }
+
       function updateG1ToggleUI() {
-        btnG1Toggle.textContent = state.g1SpecialMode ? '⭐ GⅠ特別: ON' : '⭐ GⅠ特別: OFF';
-        btnG1Toggle.classList.toggle('g1-special-on', state.g1SpecialMode);
+        const activeReachCount = getActiveReachNumbers().length;
+        const canEnableG1 = activeReachCount >= 2;
+        if (!canEnableG1 && state.g1SpecialMode) {
+          state.g1SpecialMode = false;
+        }
+        btnG1Toggle.disabled = !canEnableG1;
+        if (!canEnableG1) {
+          btnG1Toggle.textContent = '⭐ GⅠ特別 (リーチ2頭〜)';
+          btnG1Toggle.title = '未登場のリーチ馬が2頭以上いる場合のみ押せます（リーチ馬だけの強制決着レース）';
+        } else {
+          btnG1Toggle.textContent = state.g1SpecialMode ? '⭐ GⅠ特別: ON (強制決着)' : '⭐ GⅠ特別: OFF';
+          btnG1Toggle.title = 'ONにすると登録中のリーチ馬だけで強制決着レースを行います';
+        }
+        btnG1Toggle.classList.toggle('g1-special-on', canEnableG1 && state.g1SpecialMode);
       }
 
       // ===== 状態保存・復元 =====
@@ -3499,6 +3621,7 @@
         } else {
           state.reachNumbers.splice(idx, 1);
         }
+        updateG1ToggleUI();
         saveState();
         renderReachChips();
         if (state.sortMode === 'board') renderHistory();
@@ -3620,11 +3743,18 @@
         lineupProceedFn = null;
 
         const weather = WEATHERS[Math.floor(Math.random() * WEATHERS.length)];
+        const activeReach = getActiveReachNumbers();
+        const isG1Showdown = state.g1SpecialMode && activeReach.length >= 2;
+        if (!isG1Showdown && state.g1SpecialMode) {
+          state.g1SpecialMode = false;
+          updateG1ToggleUI();
+        }
         currentRaceMeta.weather = weather;
-        currentRaceMeta.wasG1Special = state.g1SpecialMode;
+        currentRaceMeta.wasG1Special = isG1Showdown;
 
         const raceNo = state.drawnNumbers.length + 1;
         document.getElementById('race-round-title').textContent = `第 ${raceNo} レース`;
+        raceG1Pill.textContent = '⭐ GⅠ特別・リーチ馬強制決着';
         raceG1Pill.classList.toggle('show', currentRaceMeta.wasG1Special);
         raceWeatherPill.textContent = weather.label;
         document.getElementById('race-remaining-pill').textContent = `残り ${state.remainingNumbers.length} 頭`;
@@ -3638,14 +3768,28 @@
           return;
         }
 
-        // 出走馬（6〜10頭）を先に選出
-        const pool = [...state.remainingNumbers];
-        for (let i = pool.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [pool[i], pool[j]] = [pool[j], pool[i]];
+        // GⅠ特別ON時は「未登場のリーチ馬だけ」で強制決着レース（最大10頭）、通常は未登場から6〜10頭選出
+        let entrants;
+        if (isG1Showdown) {
+          const reachPool = [...activeReach];
+          if (reachPool.length > 10) {
+            for (let i = reachPool.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [reachPool[i], reachPool[j]] = [reachPool[j], reachPool[i]];
+            }
+            entrants = reachPool.slice(0, 10);
+          } else {
+            entrants = reachPool;
+          }
+        } else {
+          const pool = [...state.remainingNumbers];
+          for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+          }
+          const desiredCount = 6 + Math.floor(Math.random() * 5);
+          entrants = pool.slice(0, Math.min(desiredCount, pool.length));
         }
-        const desiredCount = 6 + Math.floor(Math.random() * 5);
-        const entrants = pool.slice(0, Math.min(desiredCount, pool.length));
         entrants.sort((a, b) => a - b);
 
         // 出馬表カットインを表示してから発走
@@ -3658,7 +3802,7 @@
       function showLineupCutin(raceNo, entrants, onDone) {
         const cfg = TEMPO_CONFIG[state.tempo];
         lineupTitle.textContent = currentRaceMeta.wasG1Special
-          ? `⭐ GⅠ特別 第 ${raceNo} レース 出馬表（${entrants.length}頭立）`
+          ? `⭐ GⅠ特別 リーチ馬限定・強制決着（${entrants.length}頭立）`
           : `📋 第 ${raceNo} レース 出馬表（${entrants.length}頭立）`;
 
         raceCommentaryEl.textContent = `第${raceNo}レース 出走メンバー確定！まもなくゲートが開きます！`;
@@ -3794,7 +3938,13 @@
 
         // リーチ馬チェック
         const runningReachNums = entrants.filter(n => state.reachNumbers.includes(n));
-        if (runningReachNums.length > 0) {
+        if (isG1Special) {
+          reachAlertBanner.textContent = `⭐ GⅠ特別 リーチ馬限定・強制決着（${entrants.length}頭）!! ⭐`;
+          reachAlertBanner.classList.add('show');
+          reachBannerTimer = setTimeout(() => {
+            reachAlertBanner.classList.remove('show');
+          }, 2800);
+        } else if (runningReachNums.length > 0) {
           reachAlertBanner.textContent = `🔥 リーチ馬 ${runningReachNums.join('番・')}番 出走!! 🔥`;
           reachAlertBanner.classList.add('show');
           reachBannerTimer = setTimeout(() => {
@@ -4102,10 +4252,10 @@
 
           let text = '';
           if (phase === 0) {
-            if (runningReachNums.length > 0) {
+            if (isG1Special) {
+              text = `⭐ GⅠ特別 リーチ馬限定・強制決着レース発走！${count}頭のうち1着が必ずビンゴへ！`;
+            } else if (runningReachNums.length > 0) {
               text = `注目のリーチ馬 ${runningReachNums.join('番・')}番 が出走！全${count}頭、スタート！`;
-            } else if (isG1Special) {
-              text = `⭐ GⅠ特別レース発走！黄金のスポットライトの中、全${count}頭が飛び出した！`;
             } else if (weather.isRain) {
               text = `雨の重馬場！ゲートが開いて ${count}頭が一斉に飛び出した！`;
             } else if (weather.isNight) {
@@ -4792,7 +4942,10 @@
         if (hasCustomVideo) raceVideo.pause();
 
         if (currentWinnerNum === null) {
-          const pool = [...state.remainingNumbers];
+          const activeReach = getActiveReachNumbers();
+          const pool = (currentRaceMeta.wasG1Special && activeReach.length >= 2)
+            ? [...activeReach]
+            : [...state.remainingNumbers];
           for (let i = pool.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -4850,6 +5003,7 @@
           currentContenders = [];
 
           state.drawnNumbers.push(winnerNum);
+          updateG1ToggleUI();
           saveState();
 
           renderWinner(winnerNum);
@@ -5337,6 +5491,10 @@
       });
 
       btnG1Toggle.addEventListener('click', () => {
+        if (getActiveReachNumbers().length < 2) {
+          updateG1ToggleUI();
+          return;
+        }
         state.g1SpecialMode = !state.g1SpecialMode;
         updateG1ToggleUI();
         saveState();
@@ -5577,7 +5735,9 @@
         state.drawnNumbers = [];
         state.remainingNumbers = createShuffledPool(state.maxNumber);
         state.reachNumbers = [];
+        state.g1SpecialMode = false;
         state.autoHorseNames = generateAutoHorseNames(state.maxNumber);
+        updateG1ToggleUI();
         saveState();
         startOpening();
       });
@@ -5591,6 +5751,7 @@
           state.remainingNumbers = saved.remainingNumbers;
           state.reachNumbers = Array.isArray(saved.reachNumbers) ? saved.reachNumbers : [];
           state.autoHorseNames = saved.autoHorseNames || generateAutoHorseNames(state.maxNumber);
+          updateG1ToggleUI();
           renderHistory();
           showScreen('history');
         }
@@ -5628,6 +5789,8 @@
         state.drawnNumbers = [];
         state.remainingNumbers = [];
         state.reachNumbers = [];
+        state.g1SpecialMode = false;
+        updateG1ToggleUI();
         btnResumeSaved.style.display = 'none';
         showScreen('start');
       });
