@@ -2627,10 +2627,30 @@
         return state.autoHorseNames[num] || '';
       }
 
-      // ===== Web Audio API 音声合成エンジン =====
+      // ===== ハイブリッド音声エンジン（assets/*.mp3 自動・同時再生 ＋ Web Audio フォールバック） =====
       let audioCtx = null;
+      const ASSET_AUDIO = {
+        fanfare: './assets/fanfare.mp3',
+        fanfare_g1: './assets/fanfare_g1.mp3',
+        standby_bgm: './assets/standby_bgm.mp3',
+        gate: './assets/gate.mp3',
+        hoof: './assets/hoof.mp3',
+        cheer: './assets/cheer.mp3',
+        drumroll: './assets/drumroll.mp3',
+        shutter: './assets/shutter.mp3',
+        winner: './assets/winner.mp3'
+      };
+
+      // 同時再生用の独立チャンネル
+      let standbyBgmAudio = null;
+      let standbyUnlocked = false;
+      let hoofAudio = null;
+      let cheerAudio = null;
+      let cheerFadeTimer = null;
+      let drumrollAudio = null;
 
       function initAudio() {
+        standbyUnlocked = true;
         if (!audioCtx) {
           const AudioContextClass = window.AudioContext || window.webkitAudioContext;
           if (AudioContextClass) audioCtx = new AudioContextClass();
@@ -2647,6 +2667,55 @@
             activeAudioPlayer.currentTime = 0;
           } catch (e) { }
           activeAudioPlayer = null;
+        }
+      }
+
+      // 待機BGM（スタート画面・履歴画面でループ再生）
+      function startStandbyBgm() {
+        if (!state.soundEnabled) return;
+        const active = getActiveScreenName();
+        if (active !== 'start' && active !== 'history') return;
+        if (bingoCelebrationModal.classList.contains('active')) return;
+
+        if (!standbyBgmAudio) {
+          standbyBgmAudio = new Audio(ASSET_AUDIO.standby_bgm);
+          standbyBgmAudio.loop = true;
+          standbyBgmAudio.volume = 0.28;
+        }
+        if (standbyBgmAudio.paused) {
+          standbyBgmAudio.play().catch(() => {
+            // 自動再生ブロック時は初回操作時に再試行される
+          });
+        }
+      }
+
+      function stopStandbyBgm() {
+        if (standbyBgmAudio) {
+          try {
+            standbyBgmAudio.pause();
+          } catch (e) { }
+        }
+      }
+
+      // 単発SE再生ヘルパー（MP3優先 → 失敗時は内蔵フォールバック）
+      function playAssetSfx(srcUrl, volume, fallbackFn) {
+        if (!state.soundEnabled) return;
+        try {
+          const a = new Audio(srcUrl);
+          a.volume = volume;
+          let fellBack = false;
+          const doFallback = () => {
+            if (fellBack) return;
+            fellBack = true;
+            if (fallbackFn) fallbackFn();
+          };
+          a.addEventListener('error', doFallback, { once: true });
+          const p = a.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(doFallback);
+          }
+        } catch (e) {
+          if (fallbackFn) fallbackFn();
         }
       }
 
@@ -2743,7 +2812,7 @@
         }
       }
 
-      // GⅠ特別レース用の短い豪華ジングル
+      // GⅠ特別レース用の短い豪華ジングル（fanfare_g1.mp3 が無いときのフォールバック）
       function playG1ShortJingle() {
         if (!state.soundEnabled) return;
         initAudio();
@@ -2785,15 +2854,20 @@
         playTone(783.99, now + 0.86, 1.20, 'sawtooth', 0.08, 2200);
       }
 
-      function playGateSound() {
+      // ゲートオープン音（assets/gate.mp3 優先）
+      function playSynthGateSound() {
         if (!state.soundEnabled || !audioCtx) return;
         const now = audioCtx.currentTime;
         playTone(180, now, 0.18, 'square', 0.18);
         playTone(95, now + 0.04, 0.25, 'sawtooth', 0.15);
       }
 
-      function startHoofSounds() {
-        stopHoofSounds();
+      function playGateSound() {
+        playAssetSfx(ASSET_AUDIO.gate, 0.92, playSynthGateSound);
+      }
+
+      // レース走行中の蹄の音（assets/hoof.mp3 優先・ループ再生、cheer.mp3 と同時再生）
+      function startSynthHoofSounds() {
         if (!state.soundEnabled || !audioCtx) return;
         let step = 0;
         hoofInterval = setInterval(() => {
@@ -2805,15 +2879,40 @@
         }, 120);
       }
 
+      function startHoofSounds() {
+        stopHoofSounds();
+        if (!state.soundEnabled) return;
+        const a = new Audio(ASSET_AUDIO.hoof);
+        a.loop = true;
+        a.volume = 0.72;
+        hoofAudio = a;
+        let fellBack = false;
+        const doFallback = () => {
+          if (fellBack || hoofAudio !== a) return;
+          fellBack = true;
+          hoofAudio = null;
+          startSynthHoofSounds();
+        };
+        a.addEventListener('error', doFallback, { once: true });
+        a.play().catch(doFallback);
+      }
+
       function stopHoofSounds() {
+        if (hoofAudio) {
+          try {
+            hoofAudio.pause();
+            hoofAudio.currentTime = 0;
+          } catch (e) { }
+          hoofAudio = null;
+        }
         if (hoofInterval) {
           clearInterval(hoofInterval);
           hoofInterval = null;
         }
       }
 
-      function startCrowdAmbience(durationSec) {
-        stopCrowdAmbience();
+      // レース走行中の歓声（assets/cheer.mp3 優先・ゴールに向けて徐々に音量UP、hoof.mp3 と同時再生）
+      function startSynthCrowdAmbience(durationSec) {
         if (!state.soundEnabled || !audioCtx) return;
         try {
           const now = audioCtx.currentTime;
@@ -2845,7 +2944,50 @@
         } catch (e) { }
       }
 
+      function startCrowdAmbience(durationSec) {
+        stopCrowdAmbience();
+        if (!state.soundEnabled) return;
+        const a = new Audio(ASSET_AUDIO.cheer);
+        a.loop = true;
+        a.volume = 0.35;
+        cheerAudio = a;
+
+        let fellBack = false;
+        const doFallback = () => {
+          if (fellBack || cheerAudio !== a) return;
+          fellBack = true;
+          cheerAudio = null;
+          startSynthCrowdAmbience(durationSec);
+        };
+        a.addEventListener('error', doFallback, { once: true });
+        a.play().then(() => {
+          // ゴールに近づくにつれて歓声を徐々に盛り上げる（0.35 → 0.88）
+          const startT = performance.now();
+          const totalMs = Math.max(1000, durationSec * 1000);
+          cheerFadeTimer = setInterval(() => {
+            if (!cheerAudio || cheerAudio !== a) {
+              clearInterval(cheerFadeTimer);
+              cheerFadeTimer = null;
+              return;
+            }
+            const ratio = Math.min(1, (performance.now() - startT) / totalMs);
+            a.volume = Math.min(0.88, 0.35 + ratio * 0.53);
+          }, 120);
+        }).catch(doFallback);
+      }
+
       function stopCrowdAmbience() {
+        if (cheerFadeTimer) {
+          clearInterval(cheerFadeTimer);
+          cheerFadeTimer = null;
+        }
+        if (cheerAudio) {
+          try {
+            cheerAudio.pause();
+            cheerAudio.currentTime = 0;
+          } catch (e) { }
+          cheerAudio = null;
+        }
         if (crowdNode) {
           try {
             if (crowdGainNode && audioCtx) {
@@ -2858,7 +3000,8 @@
         }
       }
 
-      function playDrumroll(durationSec = 1.35) {
+      // 写真判定中のドラムロール（assets/drumroll.mp3 優先）
+      function playSynthDrumroll(durationSec = 1.35) {
         if (!state.soundEnabled || !audioCtx) return;
         const now = audioCtx.currentTime;
         const hits = Math.floor(durationSec / 0.075);
@@ -2869,7 +3012,36 @@
         }
       }
 
-      function playShutterSound() {
+      function playDrumroll(durationSec = 1.35) {
+        stopDrumroll();
+        if (!state.soundEnabled) return;
+        const a = new Audio(ASSET_AUDIO.drumroll);
+        a.loop = true;
+        a.volume = 0.82;
+        drumrollAudio = a;
+        let fellBack = false;
+        const doFallback = () => {
+          if (fellBack || drumrollAudio !== a) return;
+          fellBack = true;
+          drumrollAudio = null;
+          playSynthDrumroll(durationSec);
+        };
+        a.addEventListener('error', doFallback, { once: true });
+        a.play().catch(doFallback);
+      }
+
+      function stopDrumroll() {
+        if (drumrollAudio) {
+          try {
+            drumrollAudio.pause();
+            drumrollAudio.currentTime = 0;
+          } catch (e) { }
+          drumrollAudio = null;
+        }
+      }
+
+      // 写真判定フラッシュ瞬間のシャッター音（assets/shutter.mp3 優先）
+      function playSynthShutterSound() {
         if (!state.soundEnabled || !audioCtx) return;
         const now = audioCtx.currentTime;
         const bufSize = Math.floor(audioCtx.sampleRate * 0.14);
@@ -2898,16 +3070,28 @@
         playTone(920, now, 0.045, 'square', 0.09);
       }
 
+      function playShutterSound() {
+        stopDrumroll();
+        playAssetSfx(ASSET_AUDIO.shutter, 0.95, playSynthShutterSound);
+      }
+
+      // 1着確定・払い戻し音（ローカル選択 → assets/winner.mp3 → 内蔵フォールバック）
       function playWinnerFanfare() {
         if (!state.soundEnabled) return;
-        if (localAudioUrls.winner) {
-          stopActiveAudioPlayer();
-          const a = new Audio(localAudioUrls.winner);
-          activeAudioPlayer = a;
-          a.play().catch(() => playSynthWinnerFanfare());
-          return;
-        }
-        playSynthWinnerFanfare();
+        stopActiveAudioPlayer();
+        const srcUrl = localAudioUrls.winner || ASSET_AUDIO.winner;
+        const a = new Audio(srcUrl);
+        a.volume = 0.9;
+        activeAudioPlayer = a;
+        let fellBack = false;
+        const doFallback = () => {
+          if (fellBack) return;
+          fellBack = true;
+          if (activeAudioPlayer === a) activeAudioPlayer = null;
+          playSynthWinnerFanfare();
+        };
+        a.addEventListener('error', doFallback, { once: true });
+        a.play().catch(doFallback);
       }
 
       function playSynthWinnerFanfare() {
@@ -3023,6 +3207,12 @@
         Object.values(screens).forEach(s => s.classList.remove('active'));
         screens[name].classList.add('active');
         window.scrollTo({ top: 0, behavior: 'instant' });
+
+        if (name === 'start' || name === 'history') {
+          startStandbyBgm();
+        } else {
+          stopStandbyBgm();
+        }
       }
 
       function getActiveScreenName() {
@@ -3147,6 +3337,8 @@
 
       // ===== ステップ2：開催画面＆ファンファーレ =====
       function startOpening() {
+        stopStandbyBgm();
+        stopActiveAudioPlayer();
         showScreen('opening');
         document.getElementById('opening-subtitle').textContent = `全 ${state.maxNumber} 頭 出走準備完了`;
         const statusEl = document.getElementById('opening-status');
@@ -3164,27 +3356,52 @@
         const cfg = TEMPO_CONFIG[state.tempo];
 
         if (state.soundEnabled) {
-          const srcUrl = localAudioUrls.fanfare || './assets/fanfare.mp3';
-          const audio = new Audio(srcUrl);
-          activeAudioPlayer = audio;
-          let fallbackTriggered = false;
+          // 再生候補リスト（ローカル選択 → GⅠ特別ONなら fanfare_g1.mp3 → 通常 fanfare.mp3）
+          const candidates = [];
+          if (localAudioUrls.fanfare) {
+            candidates.push({ url: localAudioUrls.fanfare, label: 'カスタムファンファーレ' });
+          } else {
+            if (state.g1SpecialMode) {
+              candidates.push({ url: ASSET_AUDIO.fanfare_g1, label: 'GⅠ特別ファンファーレ' });
+            }
+            candidates.push({ url: ASSET_AUDIO.fanfare, label: '開会ファンファーレ' });
+          }
 
-          const runFallback = () => {
-            if (fallbackTriggered || moved) return;
-            fallbackTriggered = true;
+          const runSynthFallback = () => {
+            if (moved) return;
             const res = playSynthFanfare(state.fanfareStyle);
             statusEl.textContent = `♪ ${res.name} 演奏中… まもなく発走します ♪`;
             const waitMs = state.tempo === 'fast' ? Math.min(cfg.openingMs, res.durationMs) : res.durationMs;
             openingTimer = setTimeout(proceedToRace, waitMs);
           };
 
-          audio.addEventListener('ended', proceedToRace, { once: true });
-          audio.addEventListener('error', runFallback, { once: true });
-          audio.play().then(() => {
-            statusEl.textContent = localAudioUrls.fanfare
-              ? '♪ カスタムファンファーレ演奏中… まもなく発走します ♪'
-              : '♪ 開会ファンファーレ演奏中… まもなく発走します ♪';
-          }).catch(runFallback);
+          const tryCandidate = (idx) => {
+            if (moved) return;
+            if (idx >= candidates.length) {
+              runSynthFallback();
+              return;
+            }
+            const item = candidates[idx];
+            const audio = new Audio(item.url);
+            audio.volume = 0.92;
+            activeAudioPlayer = audio;
+            let failed = false;
+            const onFail = () => {
+              if (failed || moved) return;
+              failed = true;
+              if (activeAudioPlayer === audio) activeAudioPlayer = null;
+              tryCandidate(idx + 1);
+            };
+            audio.addEventListener('ended', proceedToRace, { once: true });
+            audio.addEventListener('error', onFail, { once: true });
+            audio.play().then(() => {
+              if (!moved) {
+                statusEl.textContent = `♪ ${item.label}演奏中… まもなく発走します ♪`;
+              }
+            }).catch(onFail);
+          };
+
+          tryCandidate(0);
         } else {
           statusEl.textContent = 'まもなく第1レース発走します…';
           openingTimer = setTimeout(proceedToRace, cfg.openingMs);
@@ -3270,15 +3487,13 @@
 
         raceStage.classList.add('showing-lineup');
         lineupOverlay.classList.add('active');
-        if (currentRaceMeta.wasG1Special) {
-          playG1ShortJingle();
-        }
 
         let finished = false;
         const finishLineup = () => {
           if (finished) return;
           finished = true;
           clearTimeout(lineupTimer);
+          stopActiveAudioPlayer();
           lineupProceedFn = null;
           lineupOverlay.classList.remove('active');
           raceStage.classList.remove('showing-lineup');
@@ -3287,7 +3502,33 @@
 
         lineupProceedFn = finishLineup;
         lineupOverlay.onclick = finishLineup;
-        lineupTimer = setTimeout(finishLineup, cfg.lineupMs);
+
+        // GⅠ特別レース時は assets/fanfare_g1.mp3 を再生（曲終了で自動発走・クリック/Spaceで即発走）
+        if (currentRaceMeta.wasG1Special && state.soundEnabled) {
+          stopActiveAudioPlayer();
+          const g1Audio = new Audio(ASSET_AUDIO.fanfare_g1);
+          g1Audio.volume = 0.92;
+          activeAudioPlayer = g1Audio;
+          let g1Failed = false;
+          const onG1Fail = () => {
+            if (g1Failed || finished) return;
+            g1Failed = true;
+            if (activeAudioPlayer === g1Audio) activeAudioPlayer = null;
+            playG1ShortJingle();
+            lineupTimer = setTimeout(finishLineup, cfg.lineupMs);
+          };
+          g1Audio.addEventListener('ended', finishLineup, { once: true });
+          g1Audio.addEventListener('error', onG1Fail, { once: true });
+          g1Audio.play().then(() => {
+            if (!finished) {
+              raceCommentaryEl.textContent = `⭐ GⅠ特別 第${raceNo}レース ファンファーレ演奏中！まもなく発走！`;
+              // 念のための安全タイムアウト（最大18秒）
+              lineupTimer = setTimeout(finishLineup, 18000);
+            }
+          }).catch(onG1Fail);
+        } else {
+          lineupTimer = setTimeout(finishLineup, cfg.lineupMs);
+        }
       }
 
       function startCustomVideoRace() {
@@ -4383,6 +4624,7 @@
         playDrumroll(Math.max(0.7, timingCfg.flashAtMs / 1000));
 
         setTimeout(() => {
+          stopDrumroll();
           if (photoAnimId) {
             cancelAnimationFrame(photoAnimId);
             photoAnimId = null;
@@ -4902,9 +5144,16 @@
         state.soundEnabled = !state.soundEnabled;
         btnSound.textContent = state.soundEnabled ? '🔊 音 ON' : '🔇 音 OFF';
         if (!state.soundEnabled) {
+          stopStandbyBgm();
           stopHoofSounds();
           stopCrowdAmbience();
+          stopDrumroll();
           stopActiveAudioPlayer();
+        } else {
+          const active = getActiveScreenName();
+          if (active === 'start' || active === 'history') {
+            startStandbyBgm();
+          }
         }
       });
 
@@ -4931,6 +5180,7 @@
       // 司会用 BINGO!! 祝福ボタン
       btnBingoShout.addEventListener('click', () => {
         initAudio();
+        stopStandbyBgm();
         bingoCelebrationModal.classList.add('active');
         playBingoCelebrationFanfare();
         startConfetti('#facc15', 160, 4800);
@@ -4939,6 +5189,10 @@
       btnCloseBingoModal.addEventListener('click', () => {
         bingoCelebrationModal.classList.remove('active');
         stopConfetti();
+        const active = getActiveScreenName();
+        if (active === 'start' || active === 'history') {
+          startStandbyBgm();
+        }
       });
 
       // 馬名カスタマイズモーダル
@@ -4973,6 +5227,10 @@
       btnCloseAudio.addEventListener('click', () => {
         stopActiveAudioPlayer();
         audioModal.classList.remove('active');
+        const active = getActiveScreenName();
+        if (active === 'start' || active === 'history') {
+          startStandbyBgm();
+        }
       });
 
       inputLocalFanfare.addEventListener('change', (e) => {
@@ -4985,14 +5243,14 @@
 
       btnTestFanfare.addEventListener('click', () => {
         initAudio();
+        stopStandbyBgm();
         stopActiveAudioPlayer();
-        if (localAudioUrls.fanfare) {
-          const a = new Audio(localAudioUrls.fanfare);
-          activeAudioPlayer = a;
-          a.play().catch(() => { });
-        } else {
+        const url = localAudioUrls.fanfare || (state.g1SpecialMode ? ASSET_AUDIO.fanfare_g1 : ASSET_AUDIO.fanfare);
+        const a = new Audio(url);
+        activeAudioPlayer = a;
+        a.play().catch(() => {
           playSynthFanfare(state.fanfareStyle);
-        }
+        });
       });
 
       btnClearFanfare.addEventListener('click', () => {
@@ -5015,6 +5273,7 @@
 
       btnTestWinner.addEventListener('click', () => {
         initAudio();
+        stopStandbyBgm();
         playWinnerFanfare();
       });
 
@@ -5250,6 +5509,17 @@
         applyCustomBranding();
         updateTempoUI();
         updateG1ToggleUI();
+
+        // ブラウザの自動再生制限対策：最初のクリック/タップ/キー操作で待機BGMを開始
+        const unlockStandby = () => {
+          initAudio();
+          const active = getActiveScreenName();
+          if (state.soundEnabled && (active === 'start' || active === 'history')) {
+            startStandbyBgm();
+          }
+        };
+        document.addEventListener('pointerdown', unlockStandby, { once: true });
+        document.addEventListener('keydown', unlockStandby, { once: true });
 
         fetch('./assets/race.mp4', { method: 'HEAD' })
           .then(res => {
