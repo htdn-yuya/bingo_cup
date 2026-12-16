@@ -446,22 +446,23 @@
     }
 
     .options-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      display: flex;
+      justify-content: center;
       width: 100%;
     }
 
     .option-card {
+      width: 100%;
       background: rgba(0, 0, 0, 0.32);
       border: 1px solid rgba(212, 175, 55, 0.38);
       border-radius: 12px;
-      padding: 9px 10px;
+      padding: 9px 14px;
       display: flex;
-      flex-direction: column;
+      flex-direction: row;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      flex-wrap: wrap;
+      gap: 10px;
     }
 
     .option-title {
@@ -499,13 +500,14 @@
     }
 
     .option-select {
-      width: 100%;
+      width: auto;
+      min-width: 200px;
       background: #062116;
       color: var(--gold-light);
       border: 1px solid var(--gold);
       border-radius: 999px;
-      padding: 5px 8px;
-      font-size: 0.78rem;
+      padding: 6px 14px;
+      font-size: 0.84rem;
       font-weight: 700;
       outline: none;
       cursor: pointer;
@@ -1693,7 +1695,9 @@
 
     .modal-box {
       width: 100%;
-      max-width: 520px;
+      max-width: 540px;
+      max-height: 90dvh;
+      overflow-y: auto;
       background: #092c1d;
       border: 2px solid var(--gold);
       border-radius: 16px;
@@ -1986,25 +1990,6 @@
             <!-- 演出オプション -->
             <div class="options-grid">
               <div class="option-card">
-                <div class="option-title">⏱ レーステンポ</div>
-                <div class="seg-group" id="tempo-selector">
-                  <button type="button" class="seg-btn" data-tempo="fast">サクサク</button>
-                  <button type="button" class="seg-btn active" data-tempo="normal">通常</button>
-                  <button type="button" class="seg-btn" data-tempo="slow">じっくり</button>
-                </div>
-              </div>
-
-              <div class="option-card">
-                <div class="option-title">🎺 ファンファーレ</div>
-                <select id="fanfare-select" class="option-select">
-                  <option value="random">ランダム（GⅠ3種）</option>
-                  <option value="kanto">関東GⅠ風</option>
-                  <option value="kansai">関西GⅠ風</option>
-                  <option value="graded">重賞・特別風</option>
-                </select>
-              </div>
-
-              <div class="option-card">
                 <div class="option-title">🐎 馬名表示</div>
                 <select id="horsename-mode-select" class="option-select">
                   <option value="auto">カスタム＋自動補完</option>
@@ -2213,8 +2198,8 @@
       <h3>🐎 馬名カスタマイズ</h3>
       <p style="text-align:left; font-size:0.82rem;">
         改行して馬名を入力してください。2つの書き方が使えます：<br>
-        ・<b>そのまま並べる</b> → 1番から順に自動割り当て<br>
-        ・<b>番号:名前</b>（例：<code>7:タナカブチョウ</code>）→ 指定番号に割り当て
+        ・<b>そのまま並べる（番号なし）</b> → 空いている馬番へ<b>ランダム</b>に自動割り当て<br>
+        ・<b>番号:名前</b>（例：<code>7:タナカブチョウ</code>）→ 指定した馬番に固定割り当て
       </p>
       <textarea id="custom-names-textarea" class="custom-textarea" placeholder="例：&#10;ヤマダインパクト&#10;サトウテイオー&#10;7:ディープビンゴ&#10;23:マサカノダイニゲ"></textarea>
       <div class="btn-row">
@@ -2229,26 +2214,46 @@
   <div id="audio-modal" class="modal-backdrop sans">
     <div class="modal-box">
       <h3>🎵 ローカル音源差し替え</h3>
-      <p>PC内のMP3/WAVファイルをその場で選んで再生できます（サーバーへは送信されず、このブラウザ内だけで再生されます）。</p>
+      <p>PC内のMP3/WAVファイルをその場で選んで差し替えできます（サーバーへは送信されず、このブラウザ内だけで再生されます）。</p>
 
       <div class="audio-upload-item">
-        <label>🎺 開会ファンファーレ音源</label>
+        <label>🎺 ファンファーレ（通常開会用）</label>
         <div class="audio-upload-row">
           <input id="input-local-fanfare" type="file" accept="audio/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
           <button id="btn-test-fanfare" class="btn btn-outline btn-sm" type="button">▶ 試聴</button>
           <button id="btn-clear-fanfare" class="btn btn-danger btn-sm" type="button">解除</button>
         </div>
-        <div id="status-local-fanfare" class="audio-status-text">未設定（内蔵GⅠファンファーレを使用）</div>
+        <div id="status-local-fanfare" class="audio-status-text">未設定（assets/fanfare.mp3 または内蔵音を使用）</div>
       </div>
 
       <div class="audio-upload-item">
-        <label>🎉 1着確定・勝利ジングル音源</label>
+        <label>⭐ GⅠ特別ファンファーレ（GⅠ連動スタート音）</label>
+        <div class="audio-upload-row">
+          <input id="input-local-fanfare-g1" type="file" accept="audio/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
+          <button id="btn-test-fanfare-g1" class="btn btn-outline btn-sm" type="button">▶ 試聴</button>
+          <button id="btn-clear-fanfare-g1" class="btn btn-danger btn-sm" type="button">解除</button>
+        </div>
+        <div id="status-local-fanfare-g1" class="audio-status-text">未設定（assets/fanfare_g1.mp3 または内蔵音を使用）</div>
+      </div>
+
+      <div class="audio-upload-item">
+        <label>🎉 1着確定音・勝利音</label>
         <div class="audio-upload-row">
           <input id="input-local-winner" type="file" accept="audio/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
           <button id="btn-test-winner" class="btn btn-outline btn-sm" type="button">▶ 試聴</button>
           <button id="btn-clear-winner" class="btn btn-danger btn-sm" type="button">解除</button>
         </div>
-        <div id="status-local-winner" class="audio-status-text">未設定（内蔵ファンファーレ＋歓声を使用）</div>
+        <div id="status-local-winner" class="audio-status-text">未設定（assets/winner.mp3 または内蔵音を使用）</div>
+      </div>
+
+      <div class="audio-upload-item">
+        <label>🎶 待機音（スタート・履歴画面BGM）</label>
+        <div class="audio-upload-row">
+          <input id="input-local-standby" type="file" accept="audio/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
+          <button id="btn-test-standby" class="btn btn-outline btn-sm" type="button">▶ 試聴</button>
+          <button id="btn-clear-standby" class="btn btn-danger btn-sm" type="button">解除</button>
+        </div>
+        <div id="status-local-standby" class="audio-status-text">未設定（assets/standby_bgm.mp3 を使用）</div>
       </div>
 
       <div class="btn-row" style="margin-top:10px;">
@@ -2426,12 +2431,14 @@
         return map;
       }
 
-      // 任意馬名テキストをパース（番号:名前 ＆ 順番割り当て両対応）
-      function parseCustomNamesText(rawText) {
+      // 任意馬名テキストをパース（番号:名前は固定指定、番号なしは空き馬番へランダム割り当て）
+      function parseCustomNamesText(rawText, maxNum = 75) {
         const map = {};
         if (!rawText) return map;
+        const limit = Math.max(1, Math.min(100, parseInt(maxNum, 10) || 75));
         const lines = rawText.split(/\r?\n/);
-        let autoIdx = 1;
+        const randomQueue = [];
+
         lines.forEach(line => {
           const trimmed = line.trim();
           if (!trimmed) return;
@@ -2443,13 +2450,25 @@
               map[num] = name;
             }
           } else {
-            while (map[autoIdx] && autoIdx <= 100) autoIdx++;
-            if (autoIdx <= 100) {
-              map[autoIdx] = trimmed;
-              autoIdx++;
-            }
+            randomQueue.push(trimmed);
           }
         });
+
+        if (randomQueue.length > 0) {
+          const freeNums = [];
+          for (let n = 1; n <= limit; n++) {
+            if (!map[n]) freeNums.push(n);
+          }
+          // Fisher-Yates シャッフルでランダムに馬番を割り当て
+          for (let i = freeNums.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [freeNums[i], freeNums[j]] = [freeNums[j], freeNums[i]];
+          }
+          const assignCount = Math.min(randomQueue.length, freeNums.length);
+          for (let i = 0; i < assignCount; i++) {
+            map[freeNums[i]] = randomQueue[i];
+          }
+        }
         return map;
       }
 
@@ -2503,15 +2522,21 @@
       // ローカル音源管理（Web Audio API用バッファ＋フォールバックURL）
       let localAudioUrls = {
         fanfare: null,
-        winner: null
+        fanfare_g1: null,
+        winner: null,
+        standby_bgm: null
       };
       let localAudioRaw = {
         fanfare: null,
-        winner: null
+        fanfare_g1: null,
+        winner: null,
+        standby_bgm: null
       };
       let localAudioBuffers = {
         fanfare: null,
-        winner: null
+        fanfare_g1: null,
+        winner: null,
+        standby_bgm: null
       };
       let activeAudioPlayer = null; // { stop: () => void } または HTMLAudioElement
 
@@ -2556,7 +2581,6 @@
       const btnTempoCycle = document.getElementById('btn-tempo-cycle');
       const btnFullscreen = document.getElementById('btn-fullscreen');
       const btnSound = document.getElementById('btn-sound');
-      const fanfareSelect = document.getElementById('fanfare-select');
       const horseNameModeSelect = document.getElementById('horsename-mode-select');
 
       const btnStartGame = document.getElementById('btn-start-game');
@@ -2595,13 +2619,21 @@
 
       const audioModal = document.getElementById('audio-modal');
       const inputLocalFanfare = document.getElementById('input-local-fanfare');
+      const inputLocalFanfareG1 = document.getElementById('input-local-fanfare-g1');
       const inputLocalWinner = document.getElementById('input-local-winner');
+      const inputLocalStandby = document.getElementById('input-local-standby');
       const statusLocalFanfare = document.getElementById('status-local-fanfare');
+      const statusLocalFanfareG1 = document.getElementById('status-local-fanfare-g1');
       const statusLocalWinner = document.getElementById('status-local-winner');
+      const statusLocalStandby = document.getElementById('status-local-standby');
       const btnTestFanfare = document.getElementById('btn-test-fanfare');
       const btnClearFanfare = document.getElementById('btn-clear-fanfare');
+      const btnTestFanfareG1 = document.getElementById('btn-test-fanfare-g1');
+      const btnClearFanfareG1 = document.getElementById('btn-clear-fanfare-g1');
       const btnTestWinner = document.getElementById('btn-test-winner');
       const btnClearWinner = document.getElementById('btn-clear-winner');
+      const btnTestStandby = document.getElementById('btn-test-standby');
+      const btnClearStandby = document.getElementById('btn-clear-standby');
       const btnCloseAudio = document.getElementById('btn-close-audio');
 
       const qrModal = document.getElementById('qr-modal');
@@ -2745,8 +2777,9 @@
           Object.keys(ASSET_AUDIO).forEach(key => {
             ensureDecodedBuffer(key);
           });
-          if (localAudioRaw.fanfare) ensureLocalDecodedBuffer('fanfare');
-          if (localAudioRaw.winner) ensureLocalDecodedBuffer('winner');
+          ['fanfare', 'fanfare_g1', 'winner', 'standby_bgm'].forEach(slot => {
+            if (localAudioRaw[slot]) ensureLocalDecodedBuffer(slot);
+          });
         }
       }
 
@@ -2815,27 +2848,37 @@
         }
       }
 
-      // 待機BGM（スタート画面・履歴画面でループ再生、iPhoneでも確実に小さめ音量）
+      // 待機BGM（スタート画面・履歴画面でループ再生、ローカル差し替え優先＆iPhoneでも確実に小さめ音量）
       function startStandbyBgm() {
         if (!state.soundEnabled) return;
         const active = getActiveScreenName();
         if (active !== 'start' && active !== 'history') return;
         if (bingoCelebrationModal.classList.contains('active')) return;
+        if (audioModal.classList.contains('active')) return;
         if (standbyCtrl || standbyStarting) return;
 
         standbyStarting = true;
-        ensureDecodedBuffer('standby_bgm').then(buf => {
+        (async () => {
+          let buf = null;
+          if (localAudioBuffers.standby_bgm || localAudioRaw.standby_bgm) {
+            buf = await ensureLocalDecodedBuffer('standby_bgm');
+          }
+          if (!buf) {
+            buf = await ensureDecodedBuffer('standby_bgm');
+          }
+
           standbyStarting = false;
           if (!state.soundEnabled || standbyCtrl) return;
           const nowActive = getActiveScreenName();
           if (nowActive !== 'start' && nowActive !== 'history') return;
           if (bingoCelebrationModal.classList.contains('active')) return;
+          if (audioModal.classList.contains('active')) return;
 
-          if (buf) {
+          if (buf && audioCtx) {
             standbyCtrl = playWebAudioBuffer(buf, { loop: true, volume: 0.26 });
           } else {
             // file:// 環境など fetch 不可時のフォールバック
-            const a = new Audio(ASSET_AUDIO.standby_bgm);
+            const a = new Audio(localAudioUrls.standby_bgm || ASSET_AUDIO.standby_bgm);
             a.loop = true;
             a.volume = 0.26;
             a.play().then(() => {
@@ -2850,7 +2893,7 @@
               };
             }).catch(() => { });
           }
-        });
+        })();
       }
 
       function stopStandbyBgm() {
@@ -3518,9 +3561,6 @@
       function updateTempoUI() {
         const cfg = TEMPO_CONFIG[state.tempo] || TEMPO_CONFIG.normal;
         btnTempoCycle.textContent = `${cfg.icon} ${cfg.label}`;
-        document.querySelectorAll('#tempo-selector .seg-btn').forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.tempo === state.tempo);
-        });
       }
 
       function setTempo(newTempo) {
@@ -3563,6 +3603,7 @@
             reachNumbers: state.reachNumbers,
             autoHorseNames: state.autoHorseNames,
             customNamesText: state.customNamesText,
+            customNamesMap: state.customNamesMap,
             horseNameMode: state.horseNameMode,
             tempo: state.tempo,
             fanfareStyle: state.fanfareStyle,
@@ -3587,6 +3628,7 @@
             prizeTicker: state.prizeTicker,
             maxNumber: state.maxNumber,
             customNamesText: state.customNamesText,
+            customNamesMap: state.customNamesMap,
             horseNameMode: state.horseNameMode,
             tempo: state.tempo,
             fanfareStyle: state.fanfareStyle,
@@ -3673,8 +3715,18 @@
             openingTimer = setTimeout(proceedToRace, waitMs);
           };
 
-          // 再生候補リスト（ローカル選択 → GⅠ特別ONなら fanfare_g1 → 通常 fanfare）
+          // 再生候補リスト（GⅠ特別ONならローカルGⅠ→assets GⅠ→ローカル通常→assets通常、通常はローカル通常→assets通常）
           const trySequence = async () => {
+            if (state.g1SpecialMode && (localAudioRaw.fanfare_g1 || localAudioBuffers.fanfare_g1)) {
+              const buf = await ensureLocalDecodedBuffer('fanfare_g1');
+              if (moved) return;
+              if (buf && audioCtx) {
+                statusEl.textContent = '♪ カスタムGⅠファンファーレ演奏中… まもなく発走します ♪';
+                activeAudioPlayer = playWebAudioBuffer(buf, { loop: false, volume: 0.92, onEnded: proceedToRace });
+                return;
+              }
+            }
+
             if (localAudioRaw.fanfare || localAudioBuffers.fanfare) {
               const buf = await ensureLocalDecodedBuffer('fanfare');
               if (moved) return;
@@ -3700,7 +3752,9 @@
             }
 
             // Web Audioデコード不可（file://等）の場合はHTML5 Audio → 内蔵シンセへフォールバック
-            const fallbackUrl = localAudioUrls.fanfare || (state.g1SpecialMode ? ASSET_AUDIO.fanfare_g1 : ASSET_AUDIO.fanfare);
+            const fallbackUrl = (state.g1SpecialMode && localAudioUrls.fanfare_g1)
+              ? localAudioUrls.fanfare_g1
+              : (localAudioUrls.fanfare || (state.g1SpecialMode ? ASSET_AUDIO.fanfare_g1 : ASSET_AUDIO.fanfare));
             const audio = new Audio(fallbackUrl);
             audio.volume = 0.92;
             activeAudioPlayer = audio;
@@ -3841,10 +3895,17 @@
         lineupProceedFn = finishLineup;
         lineupOverlay.onclick = finishLineup;
 
-        // GⅠ特別レース時は assets/fanfare_g1.mp3 をWeb Audioで再生（曲終了で自動発走・クリック/Spaceで即発走）
+        // GⅠ特別レース時はローカルGⅠ音源または assets/fanfare_g1.mp3 を再生（曲終了で自動発走・クリック/Spaceで即発走）
         if (currentRaceMeta.wasG1Special && state.soundEnabled) {
           stopActiveAudioPlayer();
-          ensureDecodedBuffer('fanfare_g1').then(buf => {
+          (async () => {
+            let buf = null;
+            if (localAudioBuffers.fanfare_g1 || localAudioRaw.fanfare_g1) {
+              buf = await ensureLocalDecodedBuffer('fanfare_g1');
+            }
+            if (!buf) {
+              buf = await ensureDecodedBuffer('fanfare_g1');
+            }
             if (finished) return;
             if (buf && audioCtx) {
               raceCommentaryEl.textContent = `⭐ GⅠ特別 第${raceNo}レース ファンファーレ演奏中！まもなく発走！`;
@@ -3853,7 +3914,7 @@
               return;
             }
             // フォールバック：HTML5 Audio → 短縮ジングル
-            const g1Audio = new Audio(ASSET_AUDIO.fanfare_g1);
+            const g1Audio = new Audio(localAudioUrls.fanfare_g1 || ASSET_AUDIO.fanfare_g1);
             g1Audio.volume = 0.92;
             activeAudioPlayer = g1Audio;
             let g1Failed = false;
@@ -3872,7 +3933,7 @@
                 lineupTimer = setTimeout(finishLineup, 18000);
               }
             }).catch(onG1Fail);
-          });
+          })();
         } else {
           lineupTimer = setTimeout(finishLineup, cfg.lineupMs);
         }
@@ -5471,18 +5532,9 @@
         btn.addEventListener('click', () => setMaxNumber(btn.dataset.val));
       });
 
-      document.querySelectorAll('#tempo-selector .seg-btn').forEach(btn => {
-        btn.addEventListener('click', () => setTempo(btn.dataset.tempo));
-      });
-
       btnTempoCycle.addEventListener('click', () => {
         const idx = TEMPO_ORDER.indexOf(state.tempo);
         setTempo(TEMPO_ORDER[(idx + 1) % TEMPO_ORDER.length]);
-      });
-
-      fanfareSelect.addEventListener('change', () => {
-        state.fanfareStyle = fanfareSelect.value;
-        saveState();
       });
 
       horseNameModeSelect.addEventListener('change', () => {
@@ -5563,8 +5615,9 @@
       });
 
       btnSaveNames.addEventListener('click', () => {
+        setMaxNumber(maxInput.value);
         state.customNamesText = customNamesTextarea.value;
-        state.customNamesMap = parseCustomNamesText(state.customNamesText);
+        state.customNamesMap = parseCustomNamesText(state.customNamesText, state.maxNumber);
         saveState();
         namesModal.classList.remove('active');
       });
@@ -5580,8 +5633,63 @@
         namesModal.classList.remove('active');
       });
 
-      // ローカル音源差し替えモーダル
+      // ローカル音源差し替えモーダル（4スロット：通常ファンファーレ / GⅠ連動スタート音 / 1着確定音 / 待機音）
+      function bindLocalAudioInput(inputEl, slot, statusEl, defaultMsg, onLoaded) {
+        inputEl.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          if (localAudioUrls[slot]) URL.revokeObjectURL(localAudioUrls[slot]);
+          localAudioUrls[slot] = URL.createObjectURL(file);
+          localAudioBuffers[slot] = null;
+          file.arrayBuffer().then(ab => {
+            localAudioRaw[slot] = ab;
+            if (audioCtx) ensureLocalDecodedBuffer(slot);
+          }).catch(() => { });
+          statusEl.textContent = `✅ 読込済: ${file.name}`;
+          if (onLoaded) onLoaded();
+        });
+      }
+
+      function clearLocalAudioSlot(inputEl, slot, statusEl, defaultMsg) {
+        stopActiveAudioPlayer();
+        if (slot === 'standby_bgm') stopStandbyBgm();
+        if (localAudioUrls[slot]) {
+          URL.revokeObjectURL(localAudioUrls[slot]);
+          localAudioUrls[slot] = null;
+        }
+        localAudioRaw[slot] = null;
+        localAudioBuffers[slot] = null;
+        inputEl.value = '';
+        statusEl.textContent = defaultMsg;
+      }
+
+      function testLocalOrAssetSlot(slot, volume, fallbackFn) {
+        initAudio();
+        stopStandbyBgm();
+        stopActiveAudioPlayer();
+        (async () => {
+          if (localAudioRaw[slot] || localAudioBuffers[slot]) {
+            const buf = await ensureLocalDecodedBuffer(slot);
+            if (buf && audioCtx) {
+              activeAudioPlayer = playWebAudioBuffer(buf, { loop: false, volume });
+              return;
+            }
+          }
+          const buf = await ensureDecodedBuffer(slot);
+          if (buf && audioCtx) {
+            activeAudioPlayer = playWebAudioBuffer(buf, { loop: false, volume });
+            return;
+          }
+          const url = localAudioUrls[slot] || ASSET_AUDIO[slot];
+          const a = new Audio(url);
+          a.volume = volume;
+          activeAudioPlayer = a;
+          a.play().catch(() => { if (fallbackFn) fallbackFn(); });
+        })();
+      }
+
       btnOpenAudio.addEventListener('click', () => {
+        stopStandbyBgm();
         audioModal.classList.add('active');
       });
 
@@ -5594,86 +5702,25 @@
         }
       });
 
-      inputLocalFanfare.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        if (localAudioUrls.fanfare) URL.revokeObjectURL(localAudioUrls.fanfare);
-        localAudioUrls.fanfare = URL.createObjectURL(file);
-        localAudioBuffers.fanfare = null;
-        file.arrayBuffer().then(ab => {
-          localAudioRaw.fanfare = ab;
-          if (audioCtx) ensureLocalDecodedBuffer('fanfare');
-        }).catch(() => { });
-        statusLocalFanfare.textContent = `✅ 読込済: ${file.name}`;
-      });
+      bindLocalAudioInput(inputLocalFanfare, 'fanfare', statusLocalFanfare, '未設定（assets/fanfare.mp3 または内蔵音を使用）');
+      btnTestFanfare.addEventListener('click', () => testLocalOrAssetSlot('fanfare', 0.92, () => playSynthFanfare(state.fanfareStyle)));
+      btnClearFanfare.addEventListener('click', () => clearLocalAudioSlot(inputLocalFanfare, 'fanfare', statusLocalFanfare, '未設定（assets/fanfare.mp3 または内蔵音を使用）'));
 
-      btnTestFanfare.addEventListener('click', () => {
-        initAudio();
-        stopStandbyBgm();
-        stopActiveAudioPlayer();
-        (async () => {
-          if (localAudioRaw.fanfare || localAudioBuffers.fanfare) {
-            const buf = await ensureLocalDecodedBuffer('fanfare');
-            if (buf && audioCtx) {
-              activeAudioPlayer = playWebAudioBuffer(buf, { loop: false, volume: 0.92 });
-              return;
-            }
-          }
-          const key = state.g1SpecialMode ? 'fanfare_g1' : 'fanfare';
-          const buf = await ensureDecodedBuffer(key);
-          if (buf && audioCtx) {
-            activeAudioPlayer = playWebAudioBuffer(buf, { loop: false, volume: 0.92 });
-            return;
-          }
-          const url = localAudioUrls.fanfare || ASSET_AUDIO[key];
-          const a = new Audio(url);
-          activeAudioPlayer = a;
-          a.play().catch(() => playSynthFanfare(state.fanfareStyle));
-        })();
-      });
+      bindLocalAudioInput(inputLocalFanfareG1, 'fanfare_g1', statusLocalFanfareG1, '未設定（assets/fanfare_g1.mp3 または内蔵音を使用）');
+      btnTestFanfareG1.addEventListener('click', () => testLocalOrAssetSlot('fanfare_g1', 0.92, () => playG1ShortJingle()));
+      btnClearFanfareG1.addEventListener('click', () => clearLocalAudioSlot(inputLocalFanfareG1, 'fanfare_g1', statusLocalFanfareG1, '未設定（assets/fanfare_g1.mp3 または内蔵音を使用）'));
 
-      btnClearFanfare.addEventListener('click', () => {
-        stopActiveAudioPlayer();
-        if (localAudioUrls.fanfare) {
-          URL.revokeObjectURL(localAudioUrls.fanfare);
-          localAudioUrls.fanfare = null;
-        }
-        localAudioRaw.fanfare = null;
-        localAudioBuffers.fanfare = null;
-        inputLocalFanfare.value = '';
-        statusLocalFanfare.textContent = '未設定（assets/fanfare.mp3 または内蔵音を使用）';
-      });
-
-      inputLocalWinner.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        if (localAudioUrls.winner) URL.revokeObjectURL(localAudioUrls.winner);
-        localAudioUrls.winner = URL.createObjectURL(file);
-        localAudioBuffers.winner = null;
-        file.arrayBuffer().then(ab => {
-          localAudioRaw.winner = ab;
-          if (audioCtx) ensureLocalDecodedBuffer('winner');
-        }).catch(() => { });
-        statusLocalWinner.textContent = `✅ 読込済: ${file.name}`;
-      });
-
+      bindLocalAudioInput(inputLocalWinner, 'winner', statusLocalWinner, '未設定（assets/winner.mp3 または内蔵音を使用）');
       btnTestWinner.addEventListener('click', () => {
         initAudio();
         stopStandbyBgm();
         playWinnerFanfare();
       });
+      btnClearWinner.addEventListener('click', () => clearLocalAudioSlot(inputLocalWinner, 'winner', statusLocalWinner, '未設定（assets/winner.mp3 または内蔵音を使用）'));
 
-      btnClearWinner.addEventListener('click', () => {
-        stopActiveAudioPlayer();
-        if (localAudioUrls.winner) {
-          URL.revokeObjectURL(localAudioUrls.winner);
-          localAudioUrls.winner = null;
-        }
-        localAudioRaw.winner = null;
-        localAudioBuffers.winner = null;
-        inputLocalWinner.value = '';
-        statusLocalWinner.textContent = '未設定（assets/winner.mp3 または内蔵音を使用）';
-      });
+      bindLocalAudioInput(inputLocalStandby, 'standby_bgm', statusLocalStandby, '未設定（assets/standby_bgm.mp3 を使用）', () => stopStandbyBgm());
+      btnTestStandby.addEventListener('click', () => testLocalOrAssetSlot('standby_bgm', 0.32, null));
+      btnClearStandby.addEventListener('click', () => clearLocalAudioSlot(inputLocalStandby, 'standby_bgm', statusLocalStandby, '未設定（assets/standby_bgm.mp3 を使用）'));
 
       // QRコードモーダル
       function getPlayerCardUrl() {
@@ -5737,6 +5784,9 @@
         state.reachNumbers = [];
         state.g1SpecialMode = false;
         state.autoHorseNames = generateAutoHorseNames(state.maxNumber);
+        if (state.customNamesText) {
+          state.customNamesMap = parseCustomNamesText(state.customNamesText, state.maxNumber);
+        }
         updateG1ToggleUI();
         saveState();
         startOpening();
@@ -5878,7 +5928,11 @@
           }
           if (typeof saved.customNamesText === 'string') {
             state.customNamesText = saved.customNamesText;
-            state.customNamesMap = parseCustomNamesText(saved.customNamesText);
+            if (saved.customNamesMap && typeof saved.customNamesMap === 'object') {
+              state.customNamesMap = saved.customNamesMap;
+            } else {
+              state.customNamesMap = parseCustomNamesText(saved.customNamesText, saved.maxNumber || state.maxNumber);
+            }
           }
           if (saved.horseNameMode) {
             state.horseNameMode = saved.horseNameMode;
@@ -5887,7 +5941,6 @@
           if (saved.tempo && TEMPO_CONFIG[saved.tempo]) state.tempo = saved.tempo;
           if (saved.fanfareStyle) {
             state.fanfareStyle = saved.fanfareStyle;
-            fanfareSelect.value = saved.fanfareStyle;
           }
           if (typeof saved.g1SpecialMode === 'boolean') {
             state.g1SpecialMode = saved.g1SpecialMode;
