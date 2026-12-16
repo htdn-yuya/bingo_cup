@@ -437,11 +437,11 @@
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
     }
 
-    /* ===== 消灯（ブラックアウト）＆写真判定カットイン ===== */
+    /* ===== 消灯（ブラックアウト）＆リアル競り合い写真判定 ===== */
     #blackout-overlay {
       position: fixed;
       inset: 0;
-      background: radial-gradient(circle at center, #111827 0%, #000 72%);
+      background: radial-gradient(circle at center, #081c12 0%, #000 78%);
       opacity: 0;
       pointer-events: none;
       z-index: 950;
@@ -450,10 +450,10 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 14px;
+      gap: 10px;
       color: var(--gold-light);
       text-align: center;
-      padding: 16px;
+      padding: 14px;
       overflow: hidden;
     }
 
@@ -468,35 +468,27 @@
       background: #fff;
       opacity: 0;
       pointer-events: none;
-      z-index: 5;
+      z-index: 10;
     }
 
-    #blackout-overlay.active .photo-finish-flash {
-      animation: cameraFlash 0.55s ease-out 0.12s forwards;
+    .photo-finish-flash.fire {
+      animation: cameraFlash 0.65s ease-out forwards;
     }
 
     @keyframes cameraFlash {
-      0% {
-        opacity: 0;
-      }
-
-      20% {
-        opacity: 0.85;
-      }
-
-      100% {
-        opacity: 0;
-      }
+      0% { opacity: 0.95; }
+      35% { opacity: 0.55; }
+      100% { opacity: 0; }
     }
 
     .blackout-text {
-      font-size: clamp(1.15rem, 3.6vw, 2rem);
-      letter-spacing: 0.22em;
+      font-size: clamp(1.05rem, 3.2vw, 1.8rem);
+      letter-spacing: 0.2em;
       font-weight: 900;
       color: #fde68a;
-      text-shadow: 0 0 18px rgba(212, 175, 55, 0.75);
+      text-shadow: 0 0 18px rgba(212, 175, 55, 0.8);
       opacity: 0;
-      transition: opacity 0.3s ease 0.15s;
+      transition: opacity 0.25s ease 0.1s;
       z-index: 2;
     }
 
@@ -507,121 +499,38 @@
     .photo-finish-stage {
       position: relative;
       width: 100%;
-      max-width: 780px;
-      padding: 14px 12px;
-      border-top: 2px solid var(--gold);
-      border-bottom: 2px solid var(--gold);
-      background: repeating-linear-gradient(-12deg,
-          rgba(255, 255, 255, 0.04) 0px,
-          rgba(255, 255, 255, 0.04) 12px,
-          rgba(0, 0, 0, 0.25) 12px,
-          rgba(0, 0, 0, 0.25) 24px);
+      max-width: 980px;
+      aspect-ratio: 16 / 7.5;
+      max-height: 70dvh;
+      border-top: 3px solid var(--gold);
+      border-bottom: 3px solid var(--gold);
+      border-radius: 10px;
+      background: #020c07;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.9), 0 0 24px rgba(212, 175, 55, 0.3);
       overflow: hidden;
       z-index: 2;
     }
 
-    /* 写真判定の赤いゴールスリット線 */
-    .photo-goal-line {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      right: 16%;
-      width: 3px;
-      background: #ef4444;
-      box-shadow: 0 0 12px #ef4444, 0 0 4px #fff;
-      z-index: 4;
-      pointer-events: none;
-    }
-
-    .photo-finish-cards {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    #photo-finish-canvas {
       width: 100%;
-    }
-
-    .photo-cutin-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 18px;
-      border-radius: 10px;
-      border: 2px solid var(--gold-light);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
-      width: 82%;
-      transform: translateX(-120%) skewX(-10deg);
-      opacity: 0;
-      animation: cutinRush 0.55s cubic-bezier(0.15, 0.9, 0.25, 1) forwards;
-    }
-
-    .photo-cutin-bar .cutin-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      transform: skewX(10deg);
-    }
-
-    .photo-cutin-bar .cutin-waku {
-      font-size: clamp(0.75rem, 1.8vw, 0.95rem);
-      font-weight: 800;
-      opacity: 0.9;
-      padding: 2px 8px;
-      border: 1px solid currentColor;
-      border-radius: 999px;
-    }
-
-    .photo-cutin-bar .cutin-num {
-      font-size: clamp(1.7rem, 4.5vw, 2.6rem);
-      font-weight: 900;
-      line-height: 1;
-    }
-
-    .photo-cutin-bar .cutin-horse {
-      font-size: clamp(1.6rem, 4vw, 2.3rem);
-      transform: skewX(10deg) scaleX(-1);
-      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
-    }
-
-    @keyframes cutinRush {
-      0% {
-        transform: translateX(-115%) skewX(-10deg);
-        opacity: 0;
-      }
-
-      75% {
-        transform: translateX(var(--cutin-offset, 6%)) skewX(-10deg);
-        opacity: 1;
-      }
-
-      100% {
-        transform: translateX(var(--cutin-offset, 4%)) skewX(-10deg);
-        opacity: 1;
-      }
+      height: 100%;
+      display: block;
     }
 
     .photo-finish-sub {
-      font-size: clamp(0.85rem, 2vw, 1.05rem);
-      letter-spacing: 0.18em;
+      font-size: clamp(0.85rem, 1.9vw, 1.05rem);
+      letter-spacing: 0.2em;
       color: var(--text-sub);
       z-index: 2;
     }
 
     @media (orientation: landscape) and (max-height: 540px) {
       #blackout-overlay {
-        gap: 8px;
-        padding: 10px;
-      }
-
-      .photo-finish-stage {
-        padding: 8px 10px;
-      }
-
-      .photo-finish-cards {
         gap: 6px;
+        padding: 8px;
       }
-
-      .photo-cutin-bar {
-        padding: 5px 14px;
+      .photo-finish-stage {
+        max-height: 72dvh;
       }
     }
 
@@ -1080,13 +989,12 @@
 
   <!-- ========== 消灯（ブラックアウト）オーバーレイ ========== -->
   <div id="blackout-overlay">
-    <div class="photo-finish-flash"></div>
-    <div id="blackout-title" class="blackout-text">📸 写真判定・大混戦！</div>
+    <div id="photo-finish-flash" class="photo-finish-flash"></div>
+    <div id="blackout-title" class="blackout-text">📸 ゴール前・大接戦！</div>
     <div id="photo-finish-stage" class="photo-finish-stage sans">
-      <div class="photo-goal-line"></div>
-      <div id="photo-finish-cards" class="photo-finish-cards"></div>
+      <canvas id="photo-finish-canvas" width="960" height="450"></canvas>
     </div>
-    <div class="photo-finish-sub sans">1着馬まもなく確定…</div>
+    <div id="photo-finish-sub" class="photo-finish-sub sans">写真判定中… 1着馬まもなく確定</div>
   </div>
 
   <!-- ========== 4. 1着馬表示画面 ========== -->
@@ -1174,6 +1082,7 @@
       // タイマー・アニメーション管理
       let openingTimer = null;
       let raceAnimId = null;
+      let photoAnimId = null;
       let hoofInterval = null;
       let customFanfareAudio = null;
       let hasCustomVideo = false;
@@ -1210,6 +1119,9 @@
       const raceVideo = document.getElementById('race-video');
       const raceCanvas = document.getElementById('race-canvas');
       const ctx = raceCanvas.getContext('2d');
+      const photoCanvas = document.getElementById('photo-finish-canvas');
+      const pCtx = photoCanvas.getContext('2d');
+      const photoFlashEl = document.getElementById('photo-finish-flash');
 
       // ===== 8枠カラー判定 =====
       const WAKU_INFO = [
@@ -1330,9 +1242,39 @@
         const hits = Math.floor(durationSec / 0.075);
         for (let i = 0; i < hits; i++) {
           const t = now + i * 0.075;
-          const vol = 0.05 + (i / hits) * 0.12;
+          const vol = 0.04 + (i / hits) * 0.11;
           playTone(130 + (i % 2) * 20, t, 0.06, 'triangle', vol);
         }
+      }
+
+      // 写真判定のカメラシャッター音
+      function playShutterSound() {
+        if (!state.soundEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const bufSize = Math.floor(audioCtx.sampleRate * 0.14);
+        const buffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) {
+          const env = Math.exp(-i / (audioCtx.sampleRate * 0.025));
+          data[i] = (Math.random() * 2 - 1) * env;
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.value = 1800;
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start(now);
+
+        playTone(920, now, 0.045, 'square', 0.09);
       }
 
       // 1着発表の「ジャーン！」＋歓声
@@ -1802,36 +1744,436 @@
         raceAnimId = requestAnimationFrame(renderFrame);
       }
 
-      // ===== 写真判定カットインの生成 =====
-      function renderPhotoFinishCutin(contenders) {
+      // ===== リアル競り合い＆写真判定カットイン（専用Canvas） =====
+      function startPhotoFinishCutin(contenders, winnerNum) {
+        if (photoAnimId) {
+          cancelAnimationFrame(photoAnimId);
+          photoAnimId = null;
+        }
+
         const titleEl = document.getElementById('blackout-title');
-        const cardsEl = document.getElementById('photo-finish-cards');
-        cardsEl.innerHTML = '';
-
+        const subEl = document.getElementById('photo-finish-sub');
         titleEl.textContent = contenders.length >= 2
-          ? `📸 写真判定・${contenders.length}頭の大混戦！`
-          : '📸 写真判定・ゴールイン！';
+          ? `🔥 ゴール前・${contenders.length}頭の壮絶な叩き合い！`
+          : '🔥 ゴール前・独走フィニッシュ！';
+        subEl.textContent = '最後の直線… ハナ差の攻防！';
 
-        contenders.forEach((num, idx) => {
-          const waku = getWaku(num);
-          const bar = document.createElement('div');
-          bar.className = `photo-cutin-bar ${waku.cls}`;
-          // 少しずつ位置をズラしてハナ差の接戦を演出
-          const offsetPct = 3 + Math.floor(Math.random() * 8);
-          bar.style.setProperty('--cutin-offset', `${offsetPct}%`);
-          bar.style.animationDelay = `${0.14 + idx * 0.14}s`;
-          bar.innerHTML = `
-            <div class="cutin-left">
-              <span class="cutin-waku">${waku.name}</span>
-              <span class="cutin-num">${num}番</span>
-            </div>
-            <span class="cutin-horse">🏇</span>
-          `;
-          cardsEl.appendChild(bar);
+        photoFlashEl.classList.remove('fire');
+
+        const W = photoCanvas.width;
+        const H = photoCanvas.height;
+        const totalMs = 3800;       // 全体の表示時間（3.8秒）
+        const slowStartMs = 2400;   // 2.4秒からスローモーション突入
+        const flashAtMs = 3150;     // 3.15秒でゴール瞬間フラッシュ＆静止判定
+
+        // サラブレッド毛色パレット（鹿毛・黒鹿毛・栗毛・芦毛）
+        const COATS = [
+          { main: '#6b3a1f', dark: '#3f1f0e', light: '#995a34', mane: '#1a0d06' },
+          { main: '#382217', dark: '#1c100a', light: '#5c3a28', mane: '#0e0704' },
+          { main: '#964b22', dark: '#632e12', light: '#c26c3a', mane: '#4f220b' },
+          { main: '#c5cbd1', dark: '#88929c', light: '#eef2f5', mane: '#646e78' }
+        ];
+
+        // レーン配置（奥→手前になるよう遠近スケールを設定）
+        const count = contenders.length;
+        const runners = contenders.map((num, idx) => {
+          const laneRatio = count === 1 ? 0.5 : idx / (count - 1);
+          const y = count === 1 ? 265 : (175 + laneRatio * 175);
+          const scale = count === 1 ? 1.15 : (0.9 + laneRatio * 0.28);
+          return {
+            num,
+            waku: getWaku(num),
+            coat: COATS[num % COATS.length],
+            y,
+            scale,
+            isWinner: num === winnerNum,
+            phase: idx * 1.9 + Math.random() * 1.2,
+            // 途中で抜きつ抜かれつする波のパラメータ
+            surgeFreq: 2.3 + Math.random() * 1.4,
+            surgePhase: Math.random() * Math.PI * 2,
+            midBias: (idx % 2 === 0 ? 1 : -1) * (18 + Math.random() * 16),
+            // ゴール時のわずかなハナ差（1着馬が極わずかにリード、他はハナ差〜クビ差）
+            finishDelta: (num === winnerNum) ? (4 + Math.random() * 4) : (-4 - Math.random() * 14)
+          };
         });
+
+        // 芝・土煙パーティクル生成
+        const particles = Array.from({ length: 42 }, () => ({
+          x: Math.random() * W,
+          y: 120 + Math.random() * (H - 130),
+          vx: -(12 + Math.random() * 18),
+          vy: -(1.5 + Math.random() * 3.5),
+          size: 2.5 + Math.random() * 4.5,
+          color: Math.random() > 0.35 ? '#228b22' : '#5c4033',
+          life: Math.random()
+        }));
+
+        // スピード線
+        const speedLines = Array.from({ length: 24 }, () => ({
+          x: Math.random() * W,
+          y: 45 + Math.random() * (H - 90),
+          len: 70 + Math.random() * 180,
+          speed: 24 + Math.random() * 26,
+          alpha: 0.08 + Math.random() * 0.16
+        }));
+
+        // リアルなサラブレッド（クローズアップ）描画関数
+        function drawDetailedHorse(ctx2, x, y, r, gallopT) {
+          const cycle = gallopT * 15 + r.phase;
+          const bodyBob = Math.sin(cycle) * 5;
+          const bodyPitch = Math.cos(cycle) * 0.045;
+          const neckReach = Math.sin(cycle - 0.5) * 7; // 首の伸び縮み
+
+          ctx2.save();
+          ctx2.translate(x, y + bodyBob);
+          ctx2.scale(r.scale, r.scale);
+          ctx2.rotate(bodyPitch);
+
+          // 地面の影
+          ctx2.fillStyle = 'rgba(0, 0, 0, 0.36)';
+          ctx2.beginPath();
+          ctx2.ellipse(0, 50 - bodyBob * 0.5, 62, 11, 0, 0, Math.PI * 2);
+          ctx2.fill();
+
+          // 2関節脚描画ヘルパー
+          const drawLeg = (hipX, hipY, upperLen, lowerLen, angle1, angle2, color) => {
+            const kneeX = hipX + Math.sin(angle1) * upperLen;
+            const kneeY = hipY + Math.cos(angle1) * upperLen;
+            const hoofX = kneeX + Math.sin(angle1 + angle2) * lowerLen;
+            const hoofY = kneeY + Math.cos(angle1 + angle2) * lowerLen;
+
+            ctx2.strokeStyle = color;
+            ctx2.lineCap = 'round';
+            ctx2.lineWidth = 8;
+            ctx2.beginPath();
+            ctx2.moveTo(hipX, hipY);
+            ctx2.lineTo(kneeX, kneeY);
+            ctx2.stroke();
+
+            ctx2.lineWidth = 5.5;
+            ctx2.beginPath();
+            ctx2.moveTo(kneeX, kneeY);
+            ctx2.lineTo(hoofX, hoofY);
+            ctx2.stroke();
+
+            // 蹄（ひづめ）
+            ctx2.fillStyle = '#141414';
+            ctx2.beginPath();
+            ctx2.arc(hoofX, hoofY, 3.8, 0, Math.PI * 2);
+            ctx2.fill();
+          };
+
+          // 奥側の脚（暗め）
+          drawLeg(-36, 10, 24, 24, Math.sin(cycle + 1.2) * 0.72 - 0.15, -Math.max(0, Math.cos(cycle + 1.2)) * 0.85, r.coat.dark);
+          drawLeg(32, 10, 23, 24, Math.sin(cycle + 3.2) * 0.78 + 0.15, Math.max(0, Math.cos(cycle + 3.2)) * 0.9, r.coat.dark);
+
+          // なびく尻尾
+          ctx2.strokeStyle = r.coat.mane;
+          ctx2.lineWidth = 9;
+          ctx2.lineCap = 'round';
+          ctx2.beginPath();
+          ctx2.moveTo(-54, -8);
+          ctx2.bezierCurveTo(-78, -14 + Math.sin(cycle) * 6, -92, -2, -104, 12 + Math.cos(cycle) * 6);
+          ctx2.stroke();
+
+          // 胴体（筋肉グラデーション）
+          const bodyGrad = ctx2.createLinearGradient(0, -24, 0, 22);
+          bodyGrad.addColorStop(0, r.coat.light);
+          bodyGrad.addColorStop(0.5, r.coat.main);
+          bodyGrad.addColorStop(1, r.coat.dark);
+          ctx2.fillStyle = bodyGrad;
+          ctx2.beginPath();
+          ctx2.ellipse(0, 0, 56, 22, 0, 0, Math.PI * 2);
+          ctx2.fill();
+
+          // 胸・トモ（後ろ脚の筋肉）の丸み
+          ctx2.beginPath();
+          ctx2.ellipse(-36, -2, 23, 19, -0.15, 0, Math.PI * 2);
+          ctx2.ellipse(34, -1, 22, 18, 0.15, 0, Math.PI * 2);
+          ctx2.fill();
+
+          // 首・頭（ゴールへ向かって突き出す）
+          ctx2.fillStyle = bodyGrad;
+          ctx2.beginPath();
+          ctx2.moveTo(34, -14);
+          ctx2.quadraticCurveTo(56 + neckReach * 0.4, -36, 76 + neckReach, -34);
+          ctx2.lineTo(98 + neckReach, -22); // 鼻先（ここが写真判定ラインを切る！）
+          ctx2.lineTo(95 + neckReach, -13);
+          ctx2.lineTo(75 + neckReach, -16);
+          ctx2.quadraticCurveTo(58 + neckReach * 0.3, -4, 46, 12);
+          ctx2.closePath();
+          ctx2.fill();
+
+          // 耳
+          ctx2.fillStyle = r.coat.dark;
+          ctx2.beginPath();
+          ctx2.moveTo(70 + neckReach, -34);
+          ctx2.lineTo(75 + neckReach, -45);
+          ctx2.lineTo(80 + neckReach, -33);
+          ctx2.closePath();
+          ctx2.fill();
+
+          // なびくたてがみ
+          ctx2.strokeStyle = r.coat.mane;
+          ctx2.lineWidth = 6;
+          ctx2.beginPath();
+          ctx2.moveTo(72 + neckReach, -34);
+          ctx2.quadraticCurveTo(52 + neckReach * 0.4, -38 + Math.sin(cycle * 1.5) * 3, 30, -18);
+          ctx2.stroke();
+
+          // 目・頭絡（メンコ/ブリンカー風ライン）
+          ctx2.fillStyle = '#fff';
+          ctx2.beginPath();
+          ctx2.arc(82 + neckReach, -26, 2.2, 0, Math.PI * 2);
+          ctx2.fill();
+          ctx2.strokeStyle = '#e5c158';
+          ctx2.lineWidth = 1.6;
+          ctx2.beginPath();
+          ctx2.moveTo(92 + neckReach, -18);
+          ctx2.lineTo(74 + neckReach, -30);
+          ctx2.stroke();
+
+          // 手前側の脚（明るく立体感）
+          drawLeg(-30, 12, 24, 24, Math.sin(cycle) * 0.78 - 0.15, -Math.max(0, Math.cos(cycle)) * 0.85, r.coat.main);
+          drawLeg(38, 12, 23, 24, Math.sin(cycle + 2.2) * 0.82 + 0.15, Math.max(0, Math.cos(cycle + 2.2)) * 0.9, r.coat.main);
+
+          // 鞍＆枠色ゼッケン（馬番入り）
+          ctx2.fillStyle = r.waku.hex;
+          ctx2.fillRect(-18, -16, 36, 24);
+          ctx2.strokeStyle = '#f9e596';
+          ctx2.lineWidth = 2;
+          ctx2.strokeRect(-18, -16, 36, 24);
+
+          ctx2.fillStyle = r.waku.text;
+          ctx2.font = '900 17px sans-serif';
+          ctx2.textAlign = 'center';
+          ctx2.textBaseline = 'middle';
+          ctx2.fillText(String(r.num), 0, -3);
+
+          // 騎手（モンキー乗り前傾フォーム）
+          const jockeyBob = Math.sin(cycle + 0.4) * 2.5;
+          ctx2.save();
+          ctx2.translate(4, -24 + jockeyBob);
+
+          // 鞍上の脚・ブーツ
+          ctx2.strokeStyle = '#f8fafc';
+          ctx2.lineWidth = 6;
+          ctx2.beginPath();
+          ctx2.moveTo(-8, 4);
+          ctx2.lineTo(2, 13);
+          ctx2.lineTo(-4, 21);
+          ctx2.stroke();
+          ctx2.strokeStyle = '#111827';
+          ctx2.lineWidth = 5;
+          ctx2.beginPath();
+          ctx2.moveTo(0, 15);
+          ctx2.lineTo(-5, 22);
+          ctx2.stroke();
+
+          // 勝負服（胴体）
+          ctx2.fillStyle = r.waku.hex;
+          ctx2.beginPath();
+          ctx2.ellipse(6, -4, 20, 10, -0.22, 0, Math.PI * 2);
+          ctx2.fill();
+          ctx2.strokeStyle = 'rgba(255,255,255,0.65)';
+          ctx2.lineWidth = 2;
+          ctx2.stroke();
+
+          // 腕＆手綱
+          ctx2.strokeStyle = r.waku.hex;
+          ctx2.lineWidth = 5.5;
+          ctx2.beginPath();
+          ctx2.moveTo(16, -4);
+          ctx2.lineTo(32, 0);
+          ctx2.stroke();
+          ctx2.strokeStyle = '#1f2937';
+          ctx2.lineWidth = 1.6;
+          ctx2.beginPath();
+          ctx2.moveTo(32, 0);
+          ctx2.lineTo(86 + neckReach, 4);
+          ctx2.stroke();
+
+          // ヘルメット＆ゴーグル
+          ctx2.fillStyle = r.waku.hex;
+          ctx2.beginPath();
+          ctx2.arc(26, -13, 9.5, 0, Math.PI * 2);
+          ctx2.fill();
+          ctx2.strokeStyle = '#111';
+          ctx2.lineWidth = 1.5;
+          ctx2.stroke();
+          ctx2.fillStyle = '#111827';
+          ctx2.fillRect(29, -16, 7, 4);
+
+          ctx2.restore();
+          ctx2.restore();
+        }
+
+        const startTime = performance.now();
+        let gallopClock = 0;
+        let lastNow = startTime;
+        let flashFired = false;
+
+        function renderPhotoFrame(now) {
+          const dt = Math.min(0.05, (now - lastNow) / 1000);
+          lastNow = now;
+          const elapsed = now - startTime;
+
+          // 時間経過に応じたタイムスケール（通常 → スローモーション → 写真判定フリーズ）
+          let timeScale = 1.0;
+          if (elapsed >= flashAtMs) {
+            timeScale = 0.0; // シャッター瞬間にフリーズ
+          } else if (elapsed >= slowStartMs) {
+            const slowRatio = (elapsed - slowStartMs) / (flashAtMs - slowStartMs);
+            timeScale = 1.0 - slowRatio * 0.78; // 0.22倍速まで減速
+            subEl.textContent = '⏱ スローモーション… 鼻先が並ぶ！';
+          }
+          gallopClock += dt * timeScale;
+
+          // フラッシュ＆シャッター音発火
+          if (elapsed >= flashAtMs && !flashFired) {
+            flashFired = true;
+            photoFlashEl.classList.add('fire');
+            playShutterSound();
+            titleEl.textContent = '📸 PHOTO FINISH — 写真判定中…';
+            subEl.textContent = 'まもなく1着馬を発表します！';
+          }
+
+          // わずかなカメラシェイク（疾走感）
+          const shakeX = timeScale > 0 ? (Math.random() - 0.5) * 4 * timeScale : 0;
+          const shakeY = timeScale > 0 ? (Math.random() - 0.5) * 3 * timeScale : 0;
+
+          pCtx.save();
+          pCtx.translate(shakeX, shakeY);
+
+          // 1. 背景（深い芝のボケ＋ナイター照明の流光）
+          const bgGrad = pCtx.createLinearGradient(0, 0, 0, H);
+          bgGrad.addColorStop(0, '#072419');
+          bgGrad.addColorStop(0.24, '#0f3d28');
+          bgGrad.addColorStop(0.25, '#136b38');
+          bgGrad.addColorStop(1, '#09381c');
+          pCtx.fillStyle = bgGrad;
+          pCtx.fillRect(-10, -10, W + 20, H + 20);
+
+          // 芝の高速横縞
+          const turfShift = (gallopClock * 920) % 120;
+          pCtx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+          for (let x = -turfShift; x < W + 120; x += 120) {
+            pCtx.fillRect(x, 110, 60, H - 110);
+          }
+
+          // 奥のラチ（白フェンス）
+          pCtx.fillStyle = 'rgba(248, 250, 252, 0.75)';
+          pCtx.fillRect(0, 106, W, 6);
+
+          // 2. スピード線
+          speedLines.forEach(sl => {
+            sl.x -= sl.speed * timeScale;
+            if (sl.x + sl.len < 0) {
+              sl.x = W + Math.random() * 120;
+              sl.y = 45 + Math.random() * (H - 90);
+            }
+            pCtx.strokeStyle = `rgba(255, 255, 255, ${sl.alpha})`;
+            pCtx.lineWidth = 2;
+            pCtx.beginPath();
+            pCtx.moveTo(sl.x, sl.y);
+            pCtx.lineTo(sl.x + sl.len, sl.y);
+            pCtx.stroke();
+          });
+
+          // 3. ゴールスリット線（終盤に右から迫り、フラッシュ時点で馬の鼻先へ到達）
+          const goalLineX = 765;
+          const approach = Math.min(1, elapsed / flashAtMs);
+          const currentGoalX = W + 260 - Math.pow(approach, 2.2) * (W + 260 - goalLineX);
+
+          if (currentGoalX < W + 40) {
+            pCtx.strokeStyle = 'rgba(239, 68, 68, 0.92)';
+            pCtx.lineWidth = 4;
+            pCtx.shadowColor = '#ef4444';
+            pCtx.shadowBlur = 14;
+            pCtx.beginPath();
+            pCtx.moveTo(currentGoalX, 34);
+            pCtx.lineTo(currentGoalX, H - 34);
+            pCtx.stroke();
+            pCtx.shadowBlur = 0;
+
+            // ゴール板ラベル
+            pCtx.fillStyle = '#dc2626';
+            pCtx.fillRect(currentGoalX - 30, 38, 60, 22);
+            pCtx.fillStyle = '#fff';
+            pCtx.font = '900 12px sans-serif';
+            pCtx.textAlign = 'center';
+            pCtx.textBaseline = 'middle';
+            pCtx.fillText('GOAL', currentGoalX, 49);
+          }
+
+          // 4. 競り合う馬の描画（奥から手前へ）
+          const raceT = Math.min(1, elapsed / flashAtMs);
+          runners.forEach(r => {
+            // 序盤〜中盤は激しく抜きつ抜かれつし、ゴール直前でハナ差に収束
+            const battleWave = Math.sin(raceT * Math.PI * r.surgeFreq + r.surgePhase) * 44 * (1 - raceT * 0.72);
+            const midSwing = Math.sin(raceT * Math.PI) * r.midBias;
+            const targetBaseX = 360 + raceT * 290;
+            const horseX = targetBaseX + battleWave + midSwing + raceT * r.finishDelta;
+
+            drawDetailedHorse(pCtx, horseX, r.y, r, gallopClock);
+
+            // 左端に枠色＆馬番のライブタグ（視認性確保）
+            pCtx.save();
+            const tagY = r.y - 16;
+            pCtx.fillStyle = r.waku.hex;
+            pCtx.fillRect(16, tagY, 92, 32);
+            pCtx.strokeStyle = '#f9e596';
+            pCtx.lineWidth = 2;
+            pCtx.strokeRect(16, tagY, 92, 32);
+            pCtx.fillStyle = r.waku.text;
+            pCtx.font = '900 17px sans-serif';
+            pCtx.textAlign = 'center';
+            pCtx.textBaseline = 'middle';
+            pCtx.fillText(`${r.num}番`, 62, tagY + 17);
+            pCtx.restore();
+          });
+
+          // 5. 芝・土煙パーティクル
+          particles.forEach(pt => {
+            pt.x += pt.vx * timeScale;
+            pt.y += pt.vy * timeScale;
+            pt.vy += 0.22 * timeScale;
+            if (pt.x < -10 || pt.y > H + 10) {
+              const r = runners[Math.floor(Math.random() * runners.length)];
+              pt.x = 320 + Math.random() * 280;
+              pt.y = r.y + 38;
+              pt.vx = -(10 + Math.random() * 14);
+              pt.vy = -(2 + Math.random() * 4);
+            }
+            pCtx.fillStyle = pt.color;
+            pCtx.fillRect(pt.x, pt.y, pt.size, pt.size);
+          });
+
+          // 6. 上下シネマスコープ黒帯（中継リプレイ感）
+          pCtx.fillStyle = 'rgba(0, 0, 0, 0.82)';
+          pCtx.fillRect(0, 0, W, 34);
+          pCtx.fillRect(0, H - 34, W, 34);
+
+          pCtx.fillStyle = '#f9e596';
+          pCtx.font = 'bold 13px sans-serif';
+          pCtx.textAlign = 'left';
+          pCtx.textBaseline = 'middle';
+          pCtx.fillText(elapsed >= slowStartMs ? '● SLOW MOTION / PHOTO FINISH' : '● FINAL SPRINT CAM', 18, 17);
+
+          pCtx.textAlign = 'right';
+          pCtx.fillText(`対象馬番：${contenders.join(' ・ ')}`, W - 18, 17);
+
+          pCtx.restore();
+
+          if (elapsed < totalMs) {
+            photoAnimId = requestAnimationFrame(renderPhotoFrame);
+          }
+        }
+
+        photoAnimId = requestAnimationFrame(renderPhotoFrame);
       }
 
-      // ===== ゴール直前の消灯 → 写真判定カットイン → 1着馬番の自動発表 =====
+      // ===== ゴール直前の消灯 → リアル競り合い写真判定 → 1着馬番の自動発表 =====
       function triggerBlackoutAndReveal() {
         if (isBlackoutTriggered) return;
         isBlackoutTriggered = true;
@@ -1861,13 +2203,17 @@
           }
         }
 
-        // カットイン要素をセットして暗転開始＋ドラムロール
-        renderPhotoFinishCutin(currentContenders);
+        // リアル競り合いカットイン開始＋長めのドラムロール
         blackoutOverlay.classList.add('active');
-        playDrumroll(2.05);
+        startPhotoFinishCutin(currentContenders, currentWinnerNum);
+        playDrumroll(3.1);
 
-        // 2.2秒後に1着馬番を確定して明転
+        // 3.8秒後に1着馬番を確定して明転
         setTimeout(() => {
+          if (photoAnimId) {
+            cancelAnimationFrame(photoAnimId);
+            photoAnimId = null;
+          }
           let winnerNum = currentWinnerNum;
           const idx = state.remainingNumbers.indexOf(winnerNum);
           if (idx !== -1) {
@@ -1886,7 +2232,7 @@
 
           blackoutOverlay.classList.remove('active');
           playWinnerFanfare();
-        }, 2200);
+        }, 3800);
       }
 
       // ===== ステップ4：1着馬表示 =====
