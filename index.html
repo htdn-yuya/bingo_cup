@@ -634,6 +634,19 @@
       justify-content: center;
     }
 
+    /* 出馬表表示中は高さ自動伸縮にして上下見切れを完全に防ぐ */
+    .race-stage.showing-lineup {
+      width: min(100%, 960px);
+      aspect-ratio: auto;
+      max-height: none;
+      overflow: visible;
+    }
+
+    .race-stage.showing-lineup #race-canvas,
+    .race-stage.showing-lineup #race-video {
+      display: none !important;
+    }
+
     #race-canvas,
     #race-video {
       width: 100%;
@@ -646,32 +659,18 @@
       display: none;
     }
 
-    .race-live-badge {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      background: rgba(185, 28, 28, 0.92);
-      color: #fff;
-      font-size: 0.78rem;
-      font-weight: 900;
-      padding: 4px 11px;
-      border-radius: 6px;
-      letter-spacing: 0.12em;
-      z-index: 5;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-    }
-
-    /* 発走前 出馬表（枠順）カットインオーバーレイ */
+    /* 発走前 出馬表（枠順）カットイン */
     .lineup-overlay {
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(circle at center, rgba(6, 36, 23, 0.95) 0%, rgba(2, 12, 8, 0.98) 100%);
+      position: relative;
+      width: 100%;
+      border-radius: 11px;
+      background: radial-gradient(circle at center, rgba(6, 36, 23, 0.96) 0%, rgba(2, 12, 8, 0.98) 100%);
       z-index: 20;
       display: none;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: clamp(10px, 2vw, 22px);
+      padding: clamp(12px, 2.2vw, 24px);
       gap: 10px;
       cursor: pointer;
     }
@@ -1701,9 +1700,28 @@
     /* ===== スマホ縦画面微調整 ===== */
     @media (max-width: 620px) {
       .custom-inputs-grid,
-      .options-grid,
-      .lineup-grid {
+      .options-grid {
         grid-template-columns: 1fr;
+      }
+
+      .lineup-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px 8px;
+      }
+
+      .lineup-row {
+        padding: 4px 7px;
+        gap: 6px;
+      }
+
+      .lineup-num-badge {
+        min-width: 32px;
+        height: 25px;
+        font-size: 0.86rem;
+      }
+
+      .lineup-name {
+        font-size: 0.78rem;
       }
 
       .btn-row .btn {
@@ -1851,8 +1869,7 @@
         <div class="stat-pill" id="race-remaining-pill">残り 75 頭</div>
       </div>
 
-      <div class="race-stage">
-        <div class="race-live-badge sans">● LIVE TURF</div>
+      <div id="race-stage" class="race-stage">
         <div id="reach-alert-banner" class="reach-alert-banner sans">🔥 リーチ馬 出走!!</div>
 
         <!-- 発走前 出馬表カットイン -->
@@ -2321,6 +2338,7 @@
       const reachChipsEl = document.getElementById('reach-chips');
       const boardHintEl = document.getElementById('board-hint');
 
+      const raceStage = document.getElementById('race-stage');
       const lineupOverlay = document.getElementById('lineup-overlay');
       const lineupTitle = document.getElementById('lineup-title');
       const lineupGrid = document.getElementById('lineup-grid');
@@ -2979,6 +2997,7 @@
         showScreen('race');
 
         if (hasCustomVideo) {
+          raceStage.classList.remove('showing-lineup');
           lineupOverlay.classList.remove('active');
           startCustomVideoRace();
           return;
@@ -3025,6 +3044,7 @@
           lineupGrid.appendChild(row);
         });
 
+        raceStage.classList.add('showing-lineup');
         lineupOverlay.classList.add('active');
         if (currentRaceMeta.wasG1Special) {
           playG1ShortJingle();
@@ -3037,6 +3057,7 @@
           clearTimeout(lineupTimer);
           lineupProceedFn = null;
           lineupOverlay.classList.remove('active');
+          raceStage.classList.remove('showing-lineup');
           onDone();
         };
 
@@ -3317,59 +3338,77 @@
           ctx.restore();
         }
 
-        // 上部スタンド帯：リアルタイム着順速報バー（馬と被らない横長レイアウト）
+        // 上部スタンド帯：LIVE TURFバッジ＆リアルタイム着順速報バー（同一座標系で重なりゼロ）
         function drawLiveRankingBoard(sortedHorses) {
+          // 左上：● LIVE TURF バッジ（Canvas内描画でスマホ縮小時も絶対被らない）
+          ctx.save();
+          drawRoundedRect(14, 14, 122, 34, 6);
+          ctx.fillStyle = 'rgba(185, 28, 28, 0.94)';
+          ctx.fill();
+          ctx.strokeStyle = '#fca5a5';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#fff';
+          ctx.font = '900 13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('● LIVE TURF', 75, 32);
+          ctx.restore();
+
+          // 2段目：▶ 順位速報バー（左端から全幅使って見やすく表示）
           const topList = sortedHorses.slice(0, Math.min(3, sortedHorses.length));
           const boardX = 14;
-          const boardY = 54;
-          const boardH = 30;
-          const itemW = 192;
-          const boardW = 104 + topList.length * itemW;
+          const boardY = 55;
+          const boardH = 34;
+          const boardW = raceCanvas.width - 28;
+          const itemAreaW = boardW - 118;
+          const itemW = Math.floor(itemAreaW / 3);
 
           ctx.save();
           drawRoundedRect(boardX, boardY, boardW, boardH, 7);
-          ctx.fillStyle = 'rgba(4, 16, 10, 0.86)';
+          ctx.fillStyle = 'rgba(4, 16, 10, 0.88)';
           ctx.fill();
           ctx.strokeStyle = isG1Special ? '#fef08a' : '#d4af37';
           ctx.lineWidth = 1.5;
           ctx.stroke();
 
           ctx.fillStyle = '#f9e596';
-          ctx.font = '900 12px sans-serif';
+          ctx.font = '900 13px sans-serif';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillText('▶ 順位速報', boardX + 12, boardY + 15);
+          ctx.fillText('▶ 順位速報', boardX + 12, boardY + 18);
 
           topList.forEach((h, i) => {
-            const ix = boardX + 100 + i * itemW;
-            const cy = boardY + 15;
+            const ix = boardX + 114 + i * itemW;
+            const cy = boardY + 18;
 
             // 順位ラベル
             ctx.fillStyle = i === 0 ? '#fde047' : '#e2e8f0';
-            ctx.font = '900 13px sans-serif';
+            ctx.font = '900 14px sans-serif';
             ctx.textAlign = 'left';
             ctx.fillText(`${i + 1}位`, ix, cy);
 
             // 枠色バッジ
-            drawRoundedRect(ix + 30, boardY + 5, 30, 20, 4);
+            drawRoundedRect(ix + 34, boardY + 6, 34, 22, 4);
             ctx.fillStyle = h.waku.hex;
             ctx.fill();
             ctx.strokeStyle = '#f9e596';
-            ctx.lineWidth = 1;
+            ctx.lineWidth = 1.2;
             ctx.stroke();
 
             ctx.fillStyle = h.waku.text;
-            ctx.font = '900 12px sans-serif';
+            ctx.font = '900 13px sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(String(h.num), ix + 45, cy + 1);
+            ctx.fillText(String(h.num), ix + 51, cy);
 
             // 馬名または枠・番号
             ctx.fillStyle = '#fff';
-            ctx.font = '700 12px sans-serif';
+            ctx.font = '800 13px sans-serif';
             ctx.textAlign = 'left';
             const label = h.name ? h.name : `${h.waku.name} ${h.num}番`;
-            const clipped = label.length > 8 ? label.slice(0, 8) + '…' : label;
-            ctx.fillText(`${h.isReach ? '🔥' : ''}${clipped}`, ix + 66, cy + 1);
+            const clipped = label.length > 9 ? label.slice(0, 9) + '…' : label;
+            ctx.fillText(`${h.isReach ? '🔥' : ''}${clipped}`, ix + 74, cy);
           });
 
           ctx.restore();
