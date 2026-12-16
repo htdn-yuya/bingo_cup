@@ -1019,6 +1019,7 @@
       let customFanfareAudio = null;
       let hasCustomVideo = false;
       let isBlackoutTriggered = false;
+      let currentWinnerNum = null;
 
       // DOM要素
       const screens = {
@@ -1304,6 +1305,7 @@
         }
 
         isBlackoutTriggered = false;
+        currentWinnerNum = null;
         const raceNo = state.drawnNumbers.length + 1;
         document.getElementById('race-round-title').textContent = `第 ${raceNo} レース 発走！`;
         document.getElementById('race-remaining-pill').textContent = `残り ${state.remainingNumbers.length} 頭`;
@@ -1346,6 +1348,21 @@
         });
       }
 
+      // 角丸矩形ヘルパー
+      function drawRoundedRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
       // 内蔵16:9 Canvas競馬アニメーション
       function startCanvasRace() {
         raceVideo.style.display = 'none';
@@ -1358,16 +1375,39 @@
         const blackoutAtMs = 5000;
         const startTime = performance.now();
 
-        // 8頭のランナーをランダムパラメータで生成
-        const horses = WAKU_INFO.map((w, idx) => ({
-          waku: w,
-          laneY: 195 + idx * 36,
-          baseSpeed: 0.72 + Math.random() * 0.16,
-          waveAmp: 18 + Math.random() * 24,
-          waveFreq: 2.2 + Math.random() * 2.2,
-          phase: Math.random() * Math.PI * 2,
-          surge: 0.85 + Math.random() * 0.35
-        }));
+        // まだ出ていない番号から最大8頭をランダム選出
+        const pool = [...state.remainingNumbers];
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        const entrants = pool.slice(0, Math.min(8, pool.length));
+
+        // 出走馬の中から1着馬をランダム決定
+        currentWinnerNum = entrants[Math.floor(Math.random() * entrants.length)];
+
+        // 見た目が分かりやすいようにレーンは馬番の昇順に並べる
+        entrants.sort((a, b) => a - b);
+
+        // 出走頭数に応じて芝コース中央に均等配置
+        const count = entrants.length;
+        const laneSpacing = count > 1 ? Math.min(38, 275 / (count - 1)) : 0;
+        const startY = 338 - ((count - 1) * laneSpacing) / 2;
+
+        // 各馬のランナー情報を生成（1着馬が上位争いに絡む大接戦バランス）
+        const horses = entrants.map((num, idx) => {
+          const isWinner = (num === currentWinnerNum);
+          return {
+            num: num,
+            waku: getWaku(num),
+            laneY: startY + idx * laneSpacing,
+            baseSpeed: isWinner ? (0.78 + Math.random() * 0.05) : (0.73 + Math.random() * 0.11),
+            waveAmp: 16 + Math.random() * 20,
+            waveFreq: 2.2 + Math.random() * 2.0,
+            phase: Math.random() * Math.PI * 2,
+            surge: isWinner ? (1.04 + Math.random() * 0.12) : (0.88 + Math.random() * 0.28)
+          };
+        });
 
         function drawHorse(x, y, horse, tSec) {
           const gallop = Math.sin(tSec * 22 + horse.phase);
@@ -1399,7 +1439,7 @@
           ctx.stroke();
 
           // 馬体
-          ctx.fillStyle = (horse.waku.num % 2 === 0) ? '#4a2c18' : '#734525';
+          ctx.fillStyle = (horse.num % 2 === 0) ? '#4a2c18' : '#734525';
           ctx.beginPath();
           ctx.ellipse(0, 0, 22, 10, 0, 0, Math.PI * 2);
           ctx.fill();
@@ -1421,12 +1461,12 @@
           ctx.quadraticCurveTo(-30, -4 + gallop * 3, -34, 4);
           ctx.stroke();
 
-          // ゼッケン（枠色）
+          // ゼッケン（枠色＋馬番）
           ctx.fillStyle = horse.waku.hex;
-          ctx.fillRect(-9, -7, 16, 11);
+          ctx.fillRect(-10, -7, 18, 12);
           ctx.strokeStyle = '#d4af37';
           ctx.lineWidth = 1;
-          ctx.strokeRect(-9, -7, 16, 11);
+          ctx.strokeRect(-10, -7, 18, 12);
 
           // 騎手（勝負服）
           ctx.fillStyle = horse.waku.hex;
@@ -1440,6 +1480,24 @@
           ctx.strokeStyle = '#111';
           ctx.lineWidth = 1;
           ctx.stroke();
+
+          // 馬の後ろ上に大きく見やすい馬番バッジを表示
+          const badgeW = horse.num >= 100 ? 38 : 32;
+          const badgeH = 22;
+          const badgeX = -52;
+          const badgeY = -15;
+          drawRoundedRect(badgeX, badgeY, badgeW, badgeH, 5);
+          ctx.fillStyle = horse.waku.hex;
+          ctx.fill();
+          ctx.strokeStyle = '#f9e596';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = horse.waku.text;
+          ctx.font = 'bold 14px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(horse.num), badgeX + badgeW / 2, badgeY + badgeH / 2 + 1);
 
           ctx.restore();
         }
@@ -1519,18 +1577,32 @@
             ctx.fillStyle = '#fff';
             ctx.font = 'bold 12px sans-serif';
             ctx.textAlign = 'center';
+            ctx.textBaseline = 'alphabetic';
             ctx.fillText('GOAL', goalX, 94);
           }
 
           // 5. 馬群の描画（大接戦）
           horses.forEach(h => {
-            const baseX = 95 + progress * 670 * h.baseSpeed + Math.pow(progress, 2) * 140 * h.surge;
+            const baseX = 115 + progress * 650 * h.baseSpeed + Math.pow(progress, 2) * 140 * h.surge;
             const waveX = Math.sin(tSec * h.waveFreq + h.phase) * h.waveAmp;
-            const x = Math.min(W - 60, Math.max(60, baseX + waveX));
+            const x = Math.min(W - 60, Math.max(75, baseX + waveX));
             drawHorse(x, h.laneY, h, tSec);
           });
 
-          // 残り距離テロップ
+          // 上部中央：今回の出走馬番テロップ
+          const entrantsText = `出走馬番：${entrants.join(' / ')}`;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+          ctx.fillRect(150, 14, 595, 34);
+          ctx.strokeStyle = '#d4af37';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(150, 14, 595, 34);
+          ctx.fillStyle = '#f9e596';
+          ctx.font = 'bold 15px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillText(entrantsText, 150 + 595 / 2, 36);
+
+          // 右上：残り距離テロップ
           const remainMeters = Math.max(20, Math.round((1 - progress) * 400));
           ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
           ctx.fillRect(W - 190, 14, 174, 34);
@@ -1540,6 +1612,7 @@
           ctx.fillStyle = '#f9e596';
           ctx.font = 'bold 16px sans-serif';
           ctx.textAlign = 'center';
+          ctx.textBaseline = 'alphabetic';
           ctx.fillText(`残り ${remainMeters}m`, W - 103, 37);
 
           // ゴール直前で自動消灯
@@ -1575,7 +1648,20 @@
 
         // 1.5秒後に1着馬番を決定して明転
         setTimeout(() => {
-          const winnerNum = state.remainingNumbers.pop();
+          let winnerNum = currentWinnerNum;
+          if (winnerNum !== null) {
+            const idx = state.remainingNumbers.indexOf(winnerNum);
+            if (idx !== -1) {
+              state.remainingNumbers.splice(idx, 1);
+            } else {
+              winnerNum = state.remainingNumbers.pop();
+            }
+          } else {
+            // カスタム動画（race.mp4）使用時は未登場リストから抽出
+            winnerNum = state.remainingNumbers.pop();
+          }
+          currentWinnerNum = null;
+
           state.drawnNumbers.push(winnerNum);
           saveState();
 
