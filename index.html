@@ -437,22 +437,24 @@
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
     }
 
-    /* ===== 消灯（ブラックアウト）オーバーレイ ===== */
+    /* ===== 消灯（ブラックアウト）＆写真判定カットイン ===== */
     #blackout-overlay {
       position: fixed;
       inset: 0;
-      background: #000;
+      background: radial-gradient(circle at center, #111827 0%, #000 72%);
       opacity: 0;
       pointer-events: none;
       z-index: 950;
-      transition: opacity 0.45s ease-in-out;
+      transition: opacity 0.35s ease-in-out;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 14px;
       color: var(--gold-light);
       text-align: center;
-      padding: 20px;
+      padding: 16px;
+      overflow: hidden;
     }
 
     #blackout-overlay.active {
@@ -460,16 +462,167 @@
       pointer-events: auto;
     }
 
-    .blackout-text {
-      font-size: clamp(1.2rem, 4vw, 2.2rem);
-      letter-spacing: 0.25em;
-      font-weight: 800;
+    .photo-finish-flash {
+      position: absolute;
+      inset: 0;
+      background: #fff;
       opacity: 0;
-      transition: opacity 0.4s ease 0.2s;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    #blackout-overlay.active .photo-finish-flash {
+      animation: cameraFlash 0.55s ease-out 0.12s forwards;
+    }
+
+    @keyframes cameraFlash {
+      0% {
+        opacity: 0;
+      }
+
+      20% {
+        opacity: 0.85;
+      }
+
+      100% {
+        opacity: 0;
+      }
+    }
+
+    .blackout-text {
+      font-size: clamp(1.15rem, 3.6vw, 2rem);
+      letter-spacing: 0.22em;
+      font-weight: 900;
+      color: #fde68a;
+      text-shadow: 0 0 18px rgba(212, 175, 55, 0.75);
+      opacity: 0;
+      transition: opacity 0.3s ease 0.15s;
+      z-index: 2;
     }
 
     #blackout-overlay.active .blackout-text {
       opacity: 1;
+    }
+
+    .photo-finish-stage {
+      position: relative;
+      width: 100%;
+      max-width: 780px;
+      padding: 14px 12px;
+      border-top: 2px solid var(--gold);
+      border-bottom: 2px solid var(--gold);
+      background: repeating-linear-gradient(-12deg,
+          rgba(255, 255, 255, 0.04) 0px,
+          rgba(255, 255, 255, 0.04) 12px,
+          rgba(0, 0, 0, 0.25) 12px,
+          rgba(0, 0, 0, 0.25) 24px);
+      overflow: hidden;
+      z-index: 2;
+    }
+
+    /* 写真判定の赤いゴールスリット線 */
+    .photo-goal-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 16%;
+      width: 3px;
+      background: #ef4444;
+      box-shadow: 0 0 12px #ef4444, 0 0 4px #fff;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .photo-finish-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .photo-cutin-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 18px;
+      border-radius: 10px;
+      border: 2px solid var(--gold-light);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
+      width: 82%;
+      transform: translateX(-120%) skewX(-10deg);
+      opacity: 0;
+      animation: cutinRush 0.55s cubic-bezier(0.15, 0.9, 0.25, 1) forwards;
+    }
+
+    .photo-cutin-bar .cutin-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transform: skewX(10deg);
+    }
+
+    .photo-cutin-bar .cutin-waku {
+      font-size: clamp(0.75rem, 1.8vw, 0.95rem);
+      font-weight: 800;
+      opacity: 0.9;
+      padding: 2px 8px;
+      border: 1px solid currentColor;
+      border-radius: 999px;
+    }
+
+    .photo-cutin-bar .cutin-num {
+      font-size: clamp(1.7rem, 4.5vw, 2.6rem);
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .photo-cutin-bar .cutin-horse {
+      font-size: clamp(1.6rem, 4vw, 2.3rem);
+      transform: skewX(10deg) scaleX(-1);
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+    }
+
+    @keyframes cutinRush {
+      0% {
+        transform: translateX(-115%) skewX(-10deg);
+        opacity: 0;
+      }
+
+      75% {
+        transform: translateX(var(--cutin-offset, 6%)) skewX(-10deg);
+        opacity: 1;
+      }
+
+      100% {
+        transform: translateX(var(--cutin-offset, 4%)) skewX(-10deg);
+        opacity: 1;
+      }
+    }
+
+    .photo-finish-sub {
+      font-size: clamp(0.85rem, 2vw, 1.05rem);
+      letter-spacing: 0.18em;
+      color: var(--text-sub);
+      z-index: 2;
+    }
+
+    @media (orientation: landscape) and (max-height: 540px) {
+      #blackout-overlay {
+        gap: 8px;
+        padding: 10px;
+      }
+
+      .photo-finish-stage {
+        padding: 8px 10px;
+      }
+
+      .photo-finish-cards {
+        gap: 6px;
+      }
+
+      .photo-cutin-bar {
+        padding: 5px 14px;
+      }
     }
 
     /* ===== 4. 1着馬発表画面 ===== */
@@ -927,7 +1080,13 @@
 
   <!-- ========== 消灯（ブラックアウト）オーバーレイ ========== -->
   <div id="blackout-overlay">
-    <div class="blackout-text">写真判定・1着確定…</div>
+    <div class="photo-finish-flash"></div>
+    <div id="blackout-title" class="blackout-text">📸 写真判定・大混戦！</div>
+    <div id="photo-finish-stage" class="photo-finish-stage sans">
+      <div class="photo-goal-line"></div>
+      <div id="photo-finish-cards" class="photo-finish-cards"></div>
+    </div>
+    <div class="photo-finish-sub sans">1着馬まもなく確定…</div>
   </div>
 
   <!-- ========== 4. 1着馬表示画面 ========== -->
@@ -1020,6 +1179,7 @@
       let hasCustomVideo = false;
       let isBlackoutTriggered = false;
       let currentWinnerNum = null;
+      let currentContenders = [];
 
       // DOM要素
       const screens = {
@@ -1306,6 +1466,7 @@
 
         isBlackoutTriggered = false;
         currentWinnerNum = null;
+        currentContenders = [];
         const raceNo = state.drawnNumbers.length + 1;
         document.getElementById('race-round-title').textContent = `第 ${raceNo} レース 発走！`;
         document.getElementById('race-remaining-pill').textContent = `残り ${state.remainingNumbers.length} 頭`;
@@ -1375,37 +1536,50 @@
         const blackoutAtMs = 5000;
         const startTime = performance.now();
 
-        // まだ出ていない番号から最大8頭をランダム選出
+        // まだ出ていない番号から 6〜10頭 をランダム選出（残りが少ない場合は残り全頭）
         const pool = [...state.remainingNumbers];
         for (let i = pool.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [pool[i], pool[j]] = [pool[j], pool[i]];
         }
-        const entrants = pool.slice(0, Math.min(8, pool.length));
+        const desiredCount = 6 + Math.floor(Math.random() * 5); // 6, 7, 8, 9, 10
+        const entrants = pool.slice(0, Math.min(desiredCount, pool.length));
 
         // 出走馬の中から1着馬をランダム決定
         currentWinnerNum = entrants[Math.floor(Math.random() * entrants.length)];
 
+        // 写真判定カットイン用のライバル馬（1〜2頭）を選出
+        const others = entrants.filter(n => n !== currentWinnerNum);
+        const rivalCount = Math.min(others.length, 1 + Math.floor(Math.random() * 2));
+        const rivals = others.slice(0, rivalCount);
+
+        // 1着馬＋ライバル馬をシャッフルして写真判定候補にする（どれが1着か分からない演出）
+        currentContenders = [currentWinnerNum, ...rivals];
+        for (let i = currentContenders.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [currentContenders[i], currentContenders[j]] = [currentContenders[j], currentContenders[i]];
+        }
+
         // 見た目が分かりやすいようにレーンは馬番の昇順に並べる
         entrants.sort((a, b) => a - b);
 
-        // 出走頭数に応じて芝コース中央に均等配置
+        // 出走頭数（最大10頭）に応じて芝コース中央に均等配置
         const count = entrants.length;
-        const laneSpacing = count > 1 ? Math.min(38, 275 / (count - 1)) : 0;
-        const startY = 338 - ((count - 1) * laneSpacing) / 2;
+        const laneSpacing = count > 1 ? Math.min(38, 300 / (count - 1)) : 0;
+        const startY = 335 - ((count - 1) * laneSpacing) / 2;
 
-        // 各馬のランナー情報を生成（1着馬が上位争いに絡む大接戦バランス）
+        // 各馬のランナー情報を生成（写真判定メンバーがゴール前で接戦するバランス）
         const horses = entrants.map((num, idx) => {
-          const isWinner = (num === currentWinnerNum);
+          const isContender = currentContenders.includes(num);
           return {
             num: num,
             waku: getWaku(num),
             laneY: startY + idx * laneSpacing,
-            baseSpeed: isWinner ? (0.78 + Math.random() * 0.05) : (0.73 + Math.random() * 0.11),
-            waveAmp: 16 + Math.random() * 20,
+            baseSpeed: isContender ? (0.78 + Math.random() * 0.05) : (0.71 + Math.random() * 0.09),
+            waveAmp: 15 + Math.random() * 18,
             waveFreq: 2.2 + Math.random() * 2.0,
             phase: Math.random() * Math.PI * 2,
-            surge: isWinner ? (1.04 + Math.random() * 0.12) : (0.88 + Math.random() * 0.28)
+            surge: isContender ? (1.06 + Math.random() * 0.12) : (0.82 + Math.random() * 0.24)
           };
         });
 
@@ -1589,18 +1763,18 @@
             drawHorse(x, h.laneY, h, tSec);
           });
 
-          // 上部中央：今回の出走馬番テロップ
-          const entrantsText = `出走馬番：${entrants.join(' / ')}`;
+          // 上部中央：今回の出走馬番テロップ（頭数も表示）
+          const entrantsText = `出走(${count}頭)：${entrants.join(' / ')}`;
           ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
-          ctx.fillRect(150, 14, 595, 34);
+          ctx.fillRect(142, 14, 608, 34);
           ctx.strokeStyle = '#d4af37';
           ctx.lineWidth = 1.5;
-          ctx.strokeRect(150, 14, 595, 34);
+          ctx.strokeRect(142, 14, 608, 34);
           ctx.fillStyle = '#f9e596';
-          ctx.font = 'bold 15px sans-serif';
+          ctx.font = 'bold 13px sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'alphabetic';
-          ctx.fillText(entrantsText, 150 + 595 / 2, 36);
+          ctx.fillText(entrantsText, 142 + 608 / 2, 36);
 
           // 右上：残り距離テロップ
           const remainMeters = Math.max(20, Math.round((1 - progress) * 400));
@@ -1628,7 +1802,36 @@
         raceAnimId = requestAnimationFrame(renderFrame);
       }
 
-      // ===== ゴール直前の消灯 → 1着馬番の自動発表 =====
+      // ===== 写真判定カットインの生成 =====
+      function renderPhotoFinishCutin(contenders) {
+        const titleEl = document.getElementById('blackout-title');
+        const cardsEl = document.getElementById('photo-finish-cards');
+        cardsEl.innerHTML = '';
+
+        titleEl.textContent = contenders.length >= 2
+          ? `📸 写真判定・${contenders.length}頭の大混戦！`
+          : '📸 写真判定・ゴールイン！';
+
+        contenders.forEach((num, idx) => {
+          const waku = getWaku(num);
+          const bar = document.createElement('div');
+          bar.className = `photo-cutin-bar ${waku.cls}`;
+          // 少しずつ位置をズラしてハナ差の接戦を演出
+          const offsetPct = 3 + Math.floor(Math.random() * 8);
+          bar.style.setProperty('--cutin-offset', `${offsetPct}%`);
+          bar.style.animationDelay = `${0.14 + idx * 0.14}s`;
+          bar.innerHTML = `
+            <div class="cutin-left">
+              <span class="cutin-waku">${waku.name}</span>
+              <span class="cutin-num">${num}番</span>
+            </div>
+            <span class="cutin-horse">🏇</span>
+          `;
+          cardsEl.appendChild(bar);
+        });
+      }
+
+      // ===== ゴール直前の消灯 → 写真判定カットイン → 1着馬番の自動発表 =====
       function triggerBlackoutAndReveal() {
         if (isBlackoutTriggered) return;
         isBlackoutTriggered = true;
@@ -1642,25 +1845,38 @@
           raceVideo.pause();
         }
 
-        // 暗転開始＋ドラムロール
-        blackoutOverlay.classList.add('active');
-        playDrumroll(1.35);
+        // カスタム動画使用時など候補が未設定の場合は未登場リストから抽出
+        if (currentWinnerNum === null) {
+          const pool = [...state.remainingNumbers];
+          for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+          }
+          currentWinnerNum = pool[0];
+          const rivalCount = Math.min(pool.length - 1, 1 + Math.floor(Math.random() * 2));
+          currentContenders = pool.slice(0, 1 + rivalCount);
+          for (let i = currentContenders.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [currentContenders[i], currentContenders[j]] = [currentContenders[j], currentContenders[i]];
+          }
+        }
 
-        // 1.5秒後に1着馬番を決定して明転
+        // カットイン要素をセットして暗転開始＋ドラムロール
+        renderPhotoFinishCutin(currentContenders);
+        blackoutOverlay.classList.add('active');
+        playDrumroll(2.05);
+
+        // 2.2秒後に1着馬番を確定して明転
         setTimeout(() => {
           let winnerNum = currentWinnerNum;
-          if (winnerNum !== null) {
-            const idx = state.remainingNumbers.indexOf(winnerNum);
-            if (idx !== -1) {
-              state.remainingNumbers.splice(idx, 1);
-            } else {
-              winnerNum = state.remainingNumbers.pop();
-            }
+          const idx = state.remainingNumbers.indexOf(winnerNum);
+          if (idx !== -1) {
+            state.remainingNumbers.splice(idx, 1);
           } else {
-            // カスタム動画（race.mp4）使用時は未登場リストから抽出
             winnerNum = state.remainingNumbers.pop();
           }
           currentWinnerNum = null;
+          currentContenders = [];
 
           state.drawnNumbers.push(winnerNum);
           saveState();
@@ -1670,7 +1886,7 @@
 
           blackoutOverlay.classList.remove('active');
           playWinnerFanfare();
-        }, 1500);
+        }, 2200);
       }
 
       // ===== ステップ4：1着馬表示 =====
