@@ -59,7 +59,7 @@
       pointer-events: none;
     }
 
-    .top-bar > * {
+    .top-bar>* {
       pointer-events: auto;
     }
 
@@ -151,8 +151,13 @@
     }
 
     @keyframes tickerScroll {
-      0% { transform: translateX(0); }
-      100% { transform: translateX(-100%); }
+      0% {
+        transform: translateX(0);
+      }
+
+      100% {
+        transform: translateX(-100%);
+      }
     }
 
     /* ===== 画面共通ラッパー ===== */
@@ -160,8 +165,7 @@
       display: none;
       width: 100%;
       min-height: 100dvh;
-      padding: max(48px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
-               max(40px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      padding: max(48px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
     }
 
     .screen.active {
@@ -563,8 +567,15 @@
     }
 
     @keyframes openingFadeIn {
-      from { opacity: 0; transform: scale(0.96); }
-      to { opacity: 1; transform: scale(1); }
+      from {
+        opacity: 0;
+        transform: scale(0.96);
+      }
+
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
     }
 
     .opening-trophy {
@@ -582,8 +593,15 @@
     }
 
     @keyframes pulseText {
-      0%, 100% { opacity: 0.55; }
-      50% { opacity: 1; }
+
+      0%,
+      100% {
+        opacity: 0.55;
+      }
+
+      50% {
+        opacity: 1;
+      }
     }
 
     /* ===== 3. レース画面 ===== */
@@ -757,8 +775,15 @@
     }
 
     @keyframes lineupSlide {
-      from { opacity: 0; transform: translateX(-14px); }
-      to { opacity: 1; transform: translateX(0); }
+      from {
+        opacity: 0;
+        transform: translateX(-14px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
     }
 
     .lineup-num-badge {
@@ -895,9 +920,17 @@
     }
 
     @keyframes cameraFlash {
-      0% { opacity: 0.95; }
-      35% { opacity: 0.55; }
-      100% { opacity: 0; }
+      0% {
+        opacity: 0.95;
+      }
+
+      35% {
+        opacity: 0.55;
+      }
+
+      100% {
+        opacity: 0;
+      }
     }
 
     .blackout-text {
@@ -1156,9 +1189,20 @@
     }
 
     @keyframes winnerPop {
-      0% { transform: scale(0.45) rotate(-6deg); opacity: 0; }
-      70% { transform: scale(1.06) rotate(1deg); opacity: 1; }
-      100% { transform: scale(1) rotate(0); opacity: 1; }
+      0% {
+        transform: scale(0.45) rotate(-6deg);
+        opacity: 0;
+      }
+
+      70% {
+        transform: scale(1.06) rotate(1deg);
+        opacity: 1;
+      }
+
+      100% {
+        transform: scale(1) rotate(0);
+        opacity: 1;
+      }
     }
 
     .saddlecloth-waku {
@@ -1185,14 +1229,45 @@
     }
 
     /* 競馬8枠カラー */
-    .waku-1 { background: #f8fafc; color: #111827; }
-    .waku-2 { background: #18181b; color: #ffffff; }
-    .waku-3 { background: #dc2626; color: #ffffff; }
-    .waku-4 { background: #2563eb; color: #ffffff; }
-    .waku-5 { background: #eab308; color: #111827; }
-    .waku-6 { background: #16a34a; color: #ffffff; }
-    .waku-7 { background: #ea580c; color: #ffffff; }
-    .waku-8 { background: #ec4899; color: #ffffff; }
+    .waku-1 {
+      background: #f8fafc;
+      color: #111827;
+    }
+
+    .waku-2 {
+      background: #18181b;
+      color: #ffffff;
+    }
+
+    .waku-3 {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    .waku-4 {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    .waku-5 {
+      background: #eab308;
+      color: #111827;
+    }
+
+    .waku-6 {
+      background: #16a34a;
+      color: #ffffff;
+    }
+
+    .waku-7 {
+      background: #ea580c;
+      color: #ffffff;
+    }
+
+    .waku-8 {
+      background: #ec4899;
+      color: #ffffff;
+    }
 
     /* ===== 5. 履歴一覧＆マスターボード＆リーチ馬管理 ===== */
     .history-card {
@@ -1560,10 +1635,13 @@
     }
 
     @keyframes reachCellPulse {
-      0%, 100% {
+
+      0%,
+      100% {
         box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45), 0 0 10px rgba(250, 204, 21, 0.55);
         transform: scale(1);
       }
+
       50% {
         box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.9), 0 0 18px rgba(250, 204, 21, 0.95);
         transform: scale(1.035);
@@ -1952,6 +2030,7 @@
 
     /* ===== スマホ縦画面微調整 ===== */
     @media (max-width: 620px) {
+
       .custom-inputs-grid,
       .options-grid {
         grid-template-columns: 1fr;
@@ -1995,7 +2074,8 @@
 
   <!-- 常駐コントロールバー（親モード用） -->
   <div id="host-top-bar" class="top-bar sans">
-    <button id="btn-bingo-shout" class="icon-btn bingo-shout-btn" type="button" title="誰かがビンゴしたら押す祝福ボタン">🎉 BINGO!!</button>
+    <button id="btn-bingo-shout" class="icon-btn bingo-shout-btn" type="button" title="誰かがビンゴしたら押す祝福ボタン">🎉
+      BINGO!!</button>
     <button id="btn-g1-toggle" class="icon-btn" type="button" title="次のレースを豪華GⅠ特別仕様にする">⭐ GⅠ特別: OFF</button>
     <button id="btn-chaos-toggle" class="icon-btn" type="button" title="ONにすると写真判定にネタ馬が必ず登場します">🎭 カオス: OFF</button>
     <button id="btn-tempo-cycle" class="icon-btn" type="button" title="テンポ切り替え">🏇 通常</button>
@@ -2022,11 +2102,13 @@
             <div class="custom-inputs-grid">
               <div class="text-input-box">
                 <label for="event-title-input">🏆 大会タイトル</label>
-                <input id="event-title-input" class="text-input" type="text" maxlength="32" value="BINGO CUP" placeholder="例：忘年会GⅠカップ" />
+                <input id="event-title-input" class="text-input" type="text" maxlength="32" value="BINGO CUP"
+                  placeholder="例：忘年会GⅠカップ" />
               </div>
               <div class="text-input-box">
                 <label for="prize-ticker-input">🎁 景品・お知らせテロップ（任意）</label>
-                <input id="prize-ticker-input" class="text-input" type="text" maxlength="120" placeholder="例：1等 豪華焼肉セット / 2等 ギフト券！" />
+                <input id="prize-ticker-input" class="text-input" type="text" maxlength="120"
+                  placeholder="例：1等 豪華焼肉セット / 2等 ギフト券！" />
               </div>
             </div>
 
@@ -2071,12 +2153,14 @@
 
           <div class="btn-row start-actions sans">
             <button id="btn-start-game" class="btn btn-gold" type="button">🏆 開催スタート</button>
-            <button id="btn-resume-saved" class="btn btn-outline" type="button" style="display: none;">▶ 前回の続きから</button>
+            <button id="btn-resume-saved" class="btn btn-outline" type="button" style="display: none;">▶
+              前回の続きから</button>
             <div class="sub-tools-row">
               <button id="btn-open-names" class="btn btn-outline btn-sm" type="button">🐎 馬名カスタマイズ</button>
               <button id="btn-open-audio" class="btn btn-outline btn-sm" type="button">🎵 ローカル音源</button>
               <button id="btn-open-qr" class="btn btn-outline btn-sm" type="button">📱 参加者カードQR</button>
-              <button id="btn-open-bg" class="btn btn-outline btn-sm" type="button" title="ゴール背景（昼・ナイター）や開催画面の背景画像をローカルからアップロードして差し替えできます">🖼️ 背景画像差し替え</button>
+              <button id="btn-open-bg" class="btn btn-outline btn-sm" type="button"
+                title="ゴール背景（昼・ナイター）や開催画面の背景画像をローカルからアップロードして差し替えできます">🖼️ 背景画像差し替え</button>
             </div>
             <p class="kbd-hint"><span class="kbd-key">Space</span> / <span class="kbd-key">Enter</span> で進行可能</p>
           </div>
@@ -2230,7 +2314,8 @@
           <button id="btn-next-race" class="btn btn-gold" type="button">🏇 レース再開（次のレースへ）</button>
           <button id="btn-reset-request" class="btn btn-danger" type="button">↺ 最初からやり直す</button>
         </div>
-        <p class="kbd-hint sans" style="text-align:center;"><span class="kbd-key">Space</span> / <span class="kbd-key">Enter</span> で次のレースへ発走</p>
+        <p class="kbd-hint sans" style="text-align:center;"><span class="kbd-key">Space</span> / <span
+            class="kbd-key">Enter</span> で次のレースへ発走</p>
       </div>
     </div>
   </section>
@@ -2256,8 +2341,10 @@
         <div id="bingo-card-grid" class="bingo-card-grid"></div>
 
         <div class="btn-row">
-          <button id="btn-show-cert" class="btn btn-gold btn-sm" type="button" style="display:none;">🏆 BINGO達成証を表示</button>
-          <button id="btn-card-regenerate" class="btn btn-outline btn-sm" type="button" style="color:#14532d; border-color:#14532d; background:#fff;">🔄 新しいカードを引き直す</button>
+          <button id="btn-show-cert" class="btn btn-gold btn-sm" type="button" style="display:none;">🏆
+            BINGO達成証を表示</button>
+          <button id="btn-card-regenerate" class="btn btn-outline btn-sm" type="button"
+            style="color:#14532d; border-color:#14532d; background:#fff;">🔄 新しいカードを引き直す</button>
         </div>
         <p style="font-size:0.75rem; color:#57534e; margin-top:10px;">
           出た馬番をタップして「的中」にしてください（自動保存されます）
@@ -2275,7 +2362,8 @@
         ・<b>そのまま並べる（番号なし）</b> → 空いている馬番へ<b>ランダム</b>に自動割り当て<br>
         ・<b>番号:名前</b>（例：<code>7:タナカブチョウ</code>）→ 指定した馬番に固定割り当て
       </p>
-      <textarea id="custom-names-textarea" class="custom-textarea" placeholder="例：&#10;ヤマダインパクト&#10;サトウテイオー&#10;7:ディープビンゴ&#10;23:マサカノダイニゲ"></textarea>
+      <textarea id="custom-names-textarea" class="custom-textarea"
+        placeholder="例：&#10;ヤマダインパクト&#10;サトウテイオー&#10;7:ディープビンゴ&#10;23:マサカノダイニゲ"></textarea>
       <div class="btn-row">
         <button id="btn-save-names" class="btn btn-gold btn-sm" type="button">💾 保存して閉じる</button>
         <button id="btn-clear-names" class="btn btn-danger btn-sm" type="button">🗑 クリア</button>
@@ -2293,7 +2381,8 @@
       <div class="audio-upload-item">
         <label>🎺 ファンファーレ（通常開会用）</label>
         <div class="audio-upload-row">
-          <input id="input-local-fanfare" type="file" accept="audio/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
+          <input id="input-local-fanfare" type="file" accept="audio/*"
+            style="color:#fff; font-size:0.8rem; max-width:100%;" />
           <button id="btn-test-fanfare" class="btn btn-outline btn-sm" type="button">▶ 試聴</button>
           <button id="btn-clear-fanfare" class="btn btn-danger btn-sm" type="button">解除</button>
         </div>
@@ -2303,7 +2392,8 @@
       <div class="audio-upload-item">
         <label>⭐ GⅠ特別ファンファーレ（GⅠ連動スタート音）</label>
         <div class="audio-upload-row">
-          <input id="input-local-fanfare-g1" type="file" accept="audio/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
+          <input id="input-local-fanfare-g1" type="file" accept="audio/*"
+            style="color:#fff; font-size:0.8rem; max-width:100%;" />
           <button id="btn-test-fanfare-g1" class="btn btn-outline btn-sm" type="button">▶ 試聴</button>
           <button id="btn-clear-fanfare-g1" class="btn btn-danger btn-sm" type="button">解除</button>
         </div>
@@ -2313,7 +2403,8 @@
       <div class="audio-upload-item">
         <label>🎉 1着確定音・勝利音</label>
         <div class="audio-upload-row">
-          <input id="input-local-winner" type="file" accept="audio/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
+          <input id="input-local-winner" type="file" accept="audio/*"
+            style="color:#fff; font-size:0.8rem; max-width:100%;" />
           <button id="btn-test-winner" class="btn btn-outline btn-sm" type="button">▶ 試聴</button>
           <button id="btn-clear-winner" class="btn btn-danger btn-sm" type="button">解除</button>
         </div>
@@ -2323,7 +2414,8 @@
       <div class="audio-upload-item">
         <label>🎶 待機音（スタート・履歴画面BGM）</label>
         <div class="audio-upload-row">
-          <input id="input-local-standby" type="file" accept="audio/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
+          <input id="input-local-standby" type="file" accept="audio/*"
+            style="color:#fff; font-size:0.8rem; max-width:100%;" />
           <button id="btn-test-standby" class="btn btn-outline btn-sm" type="button">▶ 試聴</button>
           <button id="btn-clear-standby" class="btn btn-danger btn-sm" type="button">解除</button>
         </div>
@@ -2345,7 +2437,8 @@
       <div class="audio-upload-item">
         <label>🏟️ ゴール背景（昼：晴・曇・雨用）</label>
         <div class="audio-upload-row">
-          <input id="input-local-bg-day" type="file" accept="image/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
+          <input id="input-local-bg-day" type="file" accept="image/*"
+            style="color:#fff; font-size:0.8rem; max-width:100%;" />
           <button id="btn-clear-bg-day" class="btn btn-danger btn-sm" type="button">解除</button>
         </div>
         <div id="status-local-bg-day" class="audio-status-text">未設定（assets/goal_bg_day.jpg を使用）</div>
@@ -2355,7 +2448,8 @@
       <div class="audio-upload-item">
         <label>🌙 ゴール背景（ナイター用）</label>
         <div class="audio-upload-row">
-          <input id="input-local-bg-night" type="file" accept="image/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
+          <input id="input-local-bg-night" type="file" accept="image/*"
+            style="color:#fff; font-size:0.8rem; max-width:100%;" />
           <button id="btn-clear-bg-night" class="btn btn-danger btn-sm" type="button">解除</button>
         </div>
         <div id="status-local-bg-night" class="audio-status-text">未設定（assets/goal_bg_night.jpg を使用）</div>
@@ -2365,7 +2459,8 @@
       <div class="audio-upload-item">
         <label>🏆 開催画面（オープニング）背景</label>
         <div class="audio-upload-row">
-          <input id="input-local-bg-opening" type="file" accept="image/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
+          <input id="input-local-bg-opening" type="file" accept="image/*"
+            style="color:#fff; font-size:0.8rem; max-width:100%;" />
           <button id="btn-clear-bg-opening" class="btn btn-danger btn-sm" type="button">解除</button>
         </div>
         <div id="status-local-bg-opening" class="audio-status-text">未設定（assets/opening-bg.jpg を使用）</div>
@@ -2453,7 +2548,8 @@
       </div>
 
       <div class="btn-row">
-        <button id="btn-copy-cert" class="btn btn-outline btn-sm" type="button" style="color:#14532d; border-color:#14532d; background:#fff;">📋 証明テキストをコピー</button>
+        <button id="btn-copy-cert" class="btn btn-outline btn-sm" type="button"
+          style="color:#14532d; border-color:#14532d; background:#fff;">📋 証明テキストをコピー</button>
         <button id="btn-close-cert" class="btn btn-gold btn-sm" type="button">閉じる</button>
       </div>
     </div>
@@ -2470,19 +2566,19 @@
           label: 'サクサク', icon: '⚡',
           openingMs: 2500, lineupMs: 1300,
           raceMs: 3600, blackoutMs: 2850,
-          photoTotalMs: 1700, photoSlowMs: 900, photoFlashMs: 1280, runawayPhotoMs: 1100
+          photoTotalMs: 2950, photoSlowMs: 850, photoFlashMs: 1950, runawayPhotoMs: 1500
         },
         normal: {
           label: '通常', icon: '🏇',
           openingMs: 4900, lineupMs: 2300,
           raceMs: 6000, blackoutMs: 4900,
-          photoTotalMs: 3600, photoSlowMs: 2250, photoFlashMs: 2950, runawayPhotoMs: 2000
+          photoTotalMs: 6100, photoSlowMs: 2000, photoFlashMs: 4500, runawayPhotoMs: 2800
         },
         slow: {
           label: 'じっくり', icon: '🎬',
           openingMs: 5400, lineupMs: 3100,
           raceMs: 8200, blackoutMs: 6900,
-          photoTotalMs: 4800, photoSlowMs: 2900, photoFlashMs: 3950, runawayPhotoMs: 2800
+          photoTotalMs: 7800, photoSlowMs: 2500, photoFlashMs: 5800, runawayPhotoMs: 3600
         }
       };
       const TEMPO_ORDER = ['fast', 'normal', 'slow'];
@@ -4546,9 +4642,9 @@
 
         const rainDrops = weather.isRain
           ? Array.from({ length: 110 }, () => ({
-              x: Math.random() * 960, y: Math.random() * 540,
-              len: 14 + Math.random() * 16, speed: 14 + Math.random() * 10
-            }))
+            x: Math.random() * 960, y: Math.random() * 540,
+            len: 14 + Math.random() * 16, speed: 14 + Math.random() * 10
+          }))
           : [];
 
         const turfSplashes = Array.from({ length: weather.isRain ? 50 : 22 }, () => ({
@@ -4560,13 +4656,13 @@
         // GⅠ特別レース用の黄金キラキラ粒子
         const g1Sparkles = isG1Special
           ? Array.from({ length: 46 }, () => ({
-              x: Math.random() * 960,
-              y: Math.random() * 540,
-              vx: -(2 + Math.random() * 4),
-              vy: 1.5 + Math.random() * 2.5,
-              size: 3 + Math.random() * 4,
-              rot: Math.random() * Math.PI * 2
-            }))
+            x: Math.random() * 960,
+            y: Math.random() * 540,
+            vx: -(2 + Math.random() * 4),
+            vy: 1.5 + Math.random() * 2.5,
+            size: 3 + Math.random() * 4,
+            rot: Math.random() * Math.PI * 2
+          }))
           : [];
 
         // 通常レース：太め輪郭線＆枠色メンコ・勝負服のゆるかわイラスト調馬（ゴール前の写真判定でPOP 4コマ馬へ切替）
@@ -5374,11 +5470,11 @@
 
         const photoRainDrops = weather.isRain
           ? Array.from({ length: 95 }, () => ({
-              x: Math.random() * (W + 160),
-              y: Math.random() * H,
-              len: 16 + Math.random() * 18,
-              speed: 18 + Math.random() * 12
-            }))
+            x: Math.random() * (W + 160),
+            y: Math.random() * H,
+            len: 16 + Math.random() * 18,
+            speed: 18 + Math.random() * 12
+          }))
           : [];
 
         function drawDetailedHorse(ctx2, x, y, r, gallopT) {
@@ -5611,12 +5707,23 @@
           const elapsed = now - startTime;
 
           let timeScale = 1.0;
+          let photoProgress = 0;
           if (elapsed >= flashAtMs) {
             timeScale = 0.0;
+            photoProgress = 1.0;
           } else if (elapsed >= slowStartMs) {
             const slowRatio = (elapsed - slowStartMs) / Math.max(1, flashAtMs - slowStartMs);
-            timeScale = 1.0 - slowRatio * 0.78;
-            if (!isRunaway) subEl.textContent = '⏱ スローモーション… 鼻先が並ぶ！';
+            timeScale = Math.max(0.14, 1.0 - Math.pow(slowRatio, 0.75) * 0.86);
+            // スロー突入後（0.80→1.00）はじわじわ減速しながらゴールラインをくぐる
+            photoProgress = 0.80 + (1 - Math.pow(1 - slowRatio, 1.35)) * 0.20;
+            if (!isRunaway) {
+              subEl.textContent = slowRatio > 0.55
+                ? '⏱ 超スローモーション… どっちの鼻先が先だ!?'
+                : '⏱ スローモーション… ゴールライン目前！';
+            }
+          } else {
+            const fastRatio = elapsed / Math.max(1, slowStartMs);
+            photoProgress = fastRatio * 0.80;
           }
           gallopClock += dt * timeScale;
 
@@ -5718,8 +5825,7 @@
           });
 
           const goalLineX = 765;
-          const approach = Math.min(1, elapsed / Math.max(1, flashAtMs));
-          const currentGoalX = W + 260 - Math.pow(approach, 2.2) * (W + 260 - goalLineX);
+          const currentGoalX = W + 260 - Math.pow(photoProgress, 1.35) * (W + 260 - goalLineX);
 
           if (currentGoalX < W + 40) {
             pCtx.strokeStyle = 'rgba(239, 68, 68, 0.92)';
@@ -5741,7 +5847,7 @@
             pCtx.fillText('GOAL', currentGoalX, 49);
           }
 
-          const raceT = Math.min(1, elapsed / Math.max(1, flashAtMs));
+          const raceT = photoProgress;
           runners.forEach(r => {
             const battleWave = isRunaway
               ? 0
@@ -5872,15 +5978,15 @@
         const isRunaway = (currentRaceMeta.scenario.id === 'runaway' || currentContenders.length === 1);
         const timingCfg = isRunaway
           ? {
-              totalMs: cfg.runawayPhotoMs,
-              slowStartMs: cfg.runawayPhotoMs * 0.5,
-              flashAtMs: cfg.runawayPhotoMs * 0.72
-            }
+            totalMs: cfg.runawayPhotoMs,
+            slowStartMs: cfg.runawayPhotoMs * 0.5,
+            flashAtMs: cfg.runawayPhotoMs * 0.72
+          }
           : {
-              totalMs: cfg.photoTotalMs,
-              slowStartMs: cfg.photoSlowMs,
-              flashAtMs: cfg.photoFlashMs
-            };
+            totalMs: cfg.photoTotalMs,
+            slowStartMs: cfg.photoSlowMs,
+            flashAtMs: cfg.photoFlashMs
+          };
 
         // 先に最新レースの写真判定1フレーム目を描画してからオーバーレイを表示（前回のゴール残像を完全防止）
         startPhotoFinishCutin(currentContenders, currentWinnerNum, timingCfg);
