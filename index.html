@@ -2745,6 +2745,13 @@
         './assets/horse_sheet.jpeg'
       ];
 
+      // リアルゴール背景（昼・ナイター2枚体制：assets/goal_bg_day.jpg / goal_bg_night.jpg）
+      const GOAL_BG_EXTS = ['.jpg', '.jpeg', '.png', '.webp', '.JPG', '.JPEG', '.PNG'];
+      const goalBgSprites = {
+        day: null,
+        night: null
+      };
+
       const horseSprites = {
         wakuSheets: new Array(8).fill(null),      // 8枠個別4コマシート
         jokeSheets: new Array(JOKE_SHEET_BASES.length).fill(null), // ネタ枠4コマシート（サラリーマン×牛）
@@ -2817,16 +2824,21 @@
         if (!btnLoadSheet) return;
         const wakuLoaded = horseSprites.wakuSheets.filter(Boolean).length;
         const jokeLoaded = horseSprites.jokeSheets.filter(Boolean).length;
+        const bgLoaded = (goalBgSprites.day ? 1 : 0) + (goalBgSprites.night ? 1 : 0);
+        const bgText = bgLoaded > 0 ? ` +🏟背景${bgLoaded}` : '';
         if (wakuLoaded > 0 || jokeLoaded > 0) {
           const jokeText = jokeLoaded > 0 ? ' +🐄ネタ' : '';
-          btnLoadSheet.textContent = `✅ 馬シート: ${wakuLoaded}/8枠${jokeText}`;
-          btnLoadSheet.title = `8枠シート ${wakuLoaded}/8 読込済・ネタ枠 ${jokeLoaded}/1 読込済（クリックでローカルから複数選択・差し替え可能）`;
+          btnLoadSheet.textContent = `✅ 馬シート: ${wakuLoaded}/8枠${jokeText}${bgText}`;
+          btnLoadSheet.title = `8枠シート ${wakuLoaded}/8・ネタ枠 ${jokeLoaded}/1・リアル背景 ${bgLoaded}/2 読込済（クリックでローカルから複数選択・差し替え可能）`;
         } else if (horseSprites.legacySheet) {
-          btnLoadSheet.textContent = '✅ 馬シート: 共通読込済';
-          btnLoadSheet.title = '共通シート（horse_sheet.png）を読込済。horse_sheet_1.png〜8.png を配置すると全8枠キャラ別になります';
+          btnLoadSheet.textContent = `✅ 馬シート: 共通読込済${bgText}`;
+          btnLoadSheet.title = `共通シート読込済・リアル背景 ${bgLoaded}/2 読込済。horse_sheet_1.png〜8.png を配置すると全8枠キャラ別になります`;
+        } else if (bgLoaded > 0) {
+          btnLoadSheet.textContent = `✅ リアル背景: ${bgLoaded}/2枚`;
+          btnLoadSheet.title = `リアル背景 ${bgLoaded}/2 読込済（クリックで馬シート・背景画像を複数選択できます）`;
         } else {
-          btnLoadSheet.textContent = '📂 馬シート画像を選択';
-          btnLoadSheet.title = 'assets/horse_sheet_1.png〜8.png / horse_sheet_joke_1.png が未配置です。クリックして複数選択でテストできます';
+          btnLoadSheet.textContent = '📂 馬シート・背景を選択';
+          btnLoadSheet.title = 'assets/horse_sheet_1.png〜8.png / horse_sheet_joke_1.png / goal_bg_day.jpg / goal_bg_night.jpg を自動読込。クリックして複数選択も可能です';
         }
       }
 
@@ -2884,6 +2896,30 @@
           LEGACY_SINGLE_SHEET_CANDIDATES,
           (img) => {
             horseSprites.legacySheet = makeSheetSpriteEntry(img);
+            updateSheetStatusUI();
+          },
+          () => updateSheetStatusUI()
+        );
+
+        // 4. リアルゴール背景（昼：goal_bg_day / ナイター：goal_bg_night）
+        const buildBgCandidates = (base) => {
+          const arr = [];
+          GOAL_BG_EXTS.forEach(ext => arr.push(`./assets/${base}${ext}`));
+          GOAL_BG_EXTS.forEach(ext => arr.push(`./${base}${ext}`));
+          return arr;
+        };
+        loadImageCandidates(
+          buildBgCandidates('goal_bg_day'),
+          (img) => {
+            goalBgSprites.day = img;
+            updateSheetStatusUI();
+          },
+          () => updateSheetStatusUI()
+        );
+        loadImageCandidates(
+          buildBgCandidates('goal_bg_night'),
+          (img) => {
+            goalBgSprites.night = img;
             updateSheetStatusUI();
           },
           () => updateSheetStatusUI()
@@ -4908,6 +4944,15 @@
           alpha: 0.08 + Math.random() * 0.16
         }));
 
+        const photoRainDrops = weather.isRain
+          ? Array.from({ length: 95 }, () => ({
+              x: Math.random() * (W + 160),
+              y: Math.random() * H,
+              len: 16 + Math.random() * 18,
+              speed: 18 + Math.random() * 12
+            }))
+          : [];
+
         function drawDetailedHorse(ctx2, x, y, r, gallopT) {
           // 読込完了タイミングのズレ対策：未取得ならその場で最新の読み込み済みシートを取得
           if (!r.sprite) {
@@ -5163,22 +5208,72 @@
           pCtx.save();
           pCtx.translate(shakeX, shakeY);
 
-          const bgGrad = pCtx.createLinearGradient(0, 0, 0, H);
-          bgGrad.addColorStop(0, weather.skyTop);
-          bgGrad.addColorStop(0.24, weather.standColor);
-          bgGrad.addColorStop(0.25, weather.turfTop);
-          bgGrad.addColorStop(1, weather.turfBottom);
-          pCtx.fillStyle = bgGrad;
-          pCtx.fillRect(-10, -10, W + 20, H + 20);
+          // リアルゴール背景（昼・ナイター2枚体制）をミラータイリングで継ぎ目ゼロの高速横スクロール
+          const bgImg = weather.isNight
+            ? (goalBgSprites.night || goalBgSprites.day)
+            : (goalBgSprites.day || goalBgSprites.night);
 
-          const turfShift = (gallopClock * 920) % 120;
-          pCtx.fillStyle = 'rgba(255, 255, 255, 0.045)';
-          for (let x = -turfShift; x < W + 120; x += 120) {
-            pCtx.fillRect(x, 110, 60, H - 110);
+          if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+            const drawH = H + 20;
+            const drawY = -10;
+            const tileW = Math.max(W + 40, Math.round((bgImg.naturalWidth / bgImg.naturalHeight) * drawH));
+            const period = tileW * 2;
+            const scrollOffset = ((gallopClock * 920) % period + period) % period;
+            let startX = -scrollOffset - 10;
+            let tileIdx = 0;
+
+            while (startX < W + 20) {
+              if (startX + tileW > -20) {
+                pCtx.save();
+                if (tileIdx % 2 === 1) {
+                  // 偶数・奇数タイルを左右反転で繋ぐことで継ぎ目を完全に消去
+                  pCtx.translate(startX + tileW, drawY);
+                  pCtx.scale(-1, 1);
+                  pCtx.drawImage(bgImg, 0, 0, tileW + 1, drawH);
+                } else {
+                  pCtx.drawImage(bgImg, startX, drawY, tileW + 1, drawH);
+                }
+                pCtx.restore();
+              }
+              startX += tileW;
+              tileIdx++;
+            }
+
+            // 天候連動カラーフィルター＆手前のPOP馬・牛がくっきり浮かび上がるコントラスト調整
+            if (weather.id === 'cloudy') {
+              pCtx.fillStyle = 'rgba(51, 65, 85, 0.28)';
+              pCtx.fillRect(-10, -10, W + 20, H + 20);
+            } else if (weather.isRain) {
+              pCtx.fillStyle = 'rgba(15, 23, 42, 0.44)';
+              pCtx.fillRect(-10, -10, W + 20, H + 20);
+            } else if (weather.isNight && !goalBgSprites.night) {
+              // ナイター画像未配置で昼画像を代用する場合のナイター化フィルター
+              pCtx.fillStyle = 'rgba(6, 18, 30, 0.52)';
+              pCtx.fillRect(-10, -10, W + 20, H + 20);
+            } else {
+              // 晴天・専用ナイター時はごく軽い引き締めのみでリアルさを最大限に活かす
+              pCtx.fillStyle = 'rgba(0, 0, 0, 0.10)';
+              pCtx.fillRect(-10, -10, W + 20, H + 20);
+            }
+          } else {
+            // 背景画像未配置時の従来グラデーションフォールバック
+            const bgGrad = pCtx.createLinearGradient(0, 0, 0, H);
+            bgGrad.addColorStop(0, weather.skyTop);
+            bgGrad.addColorStop(0.24, weather.standColor);
+            bgGrad.addColorStop(0.25, weather.turfTop);
+            bgGrad.addColorStop(1, weather.turfBottom);
+            pCtx.fillStyle = bgGrad;
+            pCtx.fillRect(-10, -10, W + 20, H + 20);
+
+            const turfShift = (gallopClock * 920) % 120;
+            pCtx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+            for (let x = -turfShift; x < W + 120; x += 120) {
+              pCtx.fillRect(x, 110, 60, H - 110);
+            }
+
+            pCtx.fillStyle = 'rgba(248, 250, 252, 0.75)';
+            pCtx.fillRect(0, 106, W, 6);
           }
-
-          pCtx.fillStyle = 'rgba(248, 250, 252, 0.75)';
-          pCtx.fillRect(0, 106, W, 6);
 
           speedLines.forEach(sl => {
             sl.x -= sl.speed * timeScale;
@@ -5264,6 +5359,23 @@
             pCtx.fillStyle = pt.color;
             pCtx.fillRect(pt.x, pt.y, pt.size, pt.size);
           });
+
+          if (weather.isRain && photoRainDrops.length > 0) {
+            pCtx.strokeStyle = 'rgba(226, 232, 240, 0.42)';
+            pCtx.lineWidth = 1.5;
+            pCtx.beginPath();
+            photoRainDrops.forEach(rd => {
+              rd.x -= rd.speed * 0.65 * timeScale;
+              rd.y += rd.speed * timeScale;
+              if (rd.y > H || rd.x < -20) {
+                rd.x = Math.random() * (W + 180);
+                rd.y = -20;
+              }
+              pCtx.moveTo(rd.x, rd.y);
+              pCtx.lineTo(rd.x - rd.len * 0.5, rd.y + rd.len);
+            });
+            pCtx.stroke();
+          }
 
           pCtx.fillStyle = 'rgba(0, 0, 0, 0.82)';
           pCtx.fillRect(0, 0, W, 34);
@@ -6093,16 +6205,21 @@
             const img = new Image();
             img.onload = () => {
               if (img.naturalWidth <= 0) return;
-              const entry = makeSheetSpriteEntry(img);
               const lower = file.name.toLowerCase();
-              if (lower.includes('joke') || lower.includes('cow') || lower.includes('ushi')) {
-                horseSprites.jokeSheets[0] = entry;
+              if (lower.includes('goal_bg') || lower.includes('bg_day') || lower.includes('bg_night')) {
+                if (lower.includes('night')) {
+                  goalBgSprites.night = img;
+                } else {
+                  goalBgSprites.day = img;
+                }
+              } else if (lower.includes('joke') || lower.includes('cow') || lower.includes('ushi')) {
+                horseSprites.jokeSheets[0] = makeSheetSpriteEntry(img);
               } else {
                 const m = lower.match(/([1-8])(?=\.[^.]+$)/);
                 if (m) {
-                  horseSprites.wakuSheets[parseInt(m[1], 10) - 1] = entry;
+                  horseSprites.wakuSheets[parseInt(m[1], 10) - 1] = makeSheetSpriteEntry(img);
                 } else {
-                  horseSprites.legacySheet = entry;
+                  horseSprites.legacySheet = makeSheetSpriteEntry(img);
                 }
               }
               updateSheetStatusUI();
