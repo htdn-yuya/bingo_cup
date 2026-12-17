@@ -113,6 +113,14 @@
       box-shadow: 0 0 16px rgba(250, 204, 21, 0.75);
     }
 
+    .icon-btn.chaos-on {
+      background: linear-gradient(135deg, #e879f9, #9333ea, #4c1d95);
+      border-color: #f5d0fe;
+      color: #fff;
+      font-weight: 900;
+      box-shadow: 0 0 16px rgba(217, 70, 239, 0.78);
+    }
+
     /* ===== 電光掲示板風・景品ティッカー ===== */
     .prize-ticker-wrap {
       display: none;
@@ -626,6 +634,21 @@
     }
 
     .g1-race-pill.show {
+      display: inline-block;
+    }
+
+    .chaos-race-pill {
+      display: none;
+      background: linear-gradient(135deg, #e879f9, #9333ea);
+      color: #fff;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 900;
+      box-shadow: 0 0 12px rgba(217, 70, 239, 0.75);
+    }
+
+    .chaos-race-pill.show {
       display: inline-block;
     }
 
@@ -1974,6 +1997,7 @@
   <div id="host-top-bar" class="top-bar sans">
     <button id="btn-bingo-shout" class="icon-btn bingo-shout-btn" type="button" title="誰かがビンゴしたら押す祝福ボタン">🎉 BINGO!!</button>
     <button id="btn-g1-toggle" class="icon-btn" type="button" title="次のレースを豪華GⅠ特別仕様にする">⭐ GⅠ特別: OFF</button>
+    <button id="btn-chaos-toggle" class="icon-btn" type="button" title="ONにすると写真判定にネタ馬が必ず登場します">🎭 カオス: OFF</button>
     <button id="btn-tempo-cycle" class="icon-btn" type="button" title="テンポ切り替え">🏇 通常</button>
     <button id="btn-fullscreen" class="icon-btn" type="button" title="全画面表示の切り替え">⛶ 全画面</button>
     <button id="btn-sound" class="icon-btn" type="button">🔊 音 ON</button>
@@ -2037,7 +2061,8 @@
                 <div class="option-title">🎭 ネタ馬・騎手</div>
                 <select id="joke-horse-mode-select" class="option-select">
                   <option value="on">ランダム登場（標準）</option>
-                  <option value="high">多めに登場（カオス）</option>
+                  <option value="high">多めに登場</option>
+                  <option value="chaos">🔥 カオス（必ず登場）</option>
                   <option value="off">OFF（競走馬のみ）</option>
                 </select>
               </div>
@@ -2084,6 +2109,7 @@
         <div class="race-header-left">
           <div class="race-title-tag" id="race-round-title">第1レース 発走！</div>
           <span class="g1-race-pill" id="race-g1-pill">⭐ GⅠ SPECIAL</span>
+          <span class="chaos-race-pill" id="race-chaos-pill">🎭 CHAOS MODE</span>
           <span class="condition-pill" id="race-weather-pill">☀ 晴・良</span>
         </div>
         <div class="stat-pill" id="race-remaining-pill">残り 75 頭</div>
@@ -2590,10 +2616,12 @@
         customNamesText: '',
         customNamesMap: {},
         horseNameMode: 'auto', // 'auto' | 'custom_only' | 'off'
-        jokeHorseMode: 'on',   // 'on' | 'high' | 'off'
+        jokeHorseMode: 'on',   // 'on' | 'high' | 'chaos' | 'off'
+        prevJokeHorseMode: 'on',
         sortMode: 'drawn', // 'drawn' | 'asc' | 'board'
         soundEnabled: true,
         g1SpecialMode: false,
+        chaosMode: false,
         tempo: 'normal',
         fanfareStyle: 'random'
       };
@@ -2670,6 +2698,7 @@
       const maxSlider = document.getElementById('max-num-slider');
       const btnBingoShout = document.getElementById('btn-bingo-shout');
       const btnG1Toggle = document.getElementById('btn-g1-toggle');
+      const btnChaosToggle = document.getElementById('btn-chaos-toggle');
       const btnTempoCycle = document.getElementById('btn-tempo-cycle');
       const btnFullscreen = document.getElementById('btn-fullscreen');
       const btnSound = document.getElementById('btn-sound');
@@ -2765,6 +2794,7 @@
       const raceCommentaryEl = document.getElementById('race-commentary');
       const raceWeatherPill = document.getElementById('race-weather-pill');
       const raceG1Pill = document.getElementById('race-g1-pill');
+      const raceChaosPill = document.getElementById('race-chaos-pill');
       const reachAlertBanner = document.getElementById('reach-alert-banner');
 
       const photoCanvas = document.getElementById('photo-finish-canvas');
@@ -2801,9 +2831,11 @@
         'horse_sheet_7',
         'horse_sheet_8'
       ];
-      // ネタ枠4コマ透過PNGシート（サラリーマンが牛に乗って走る：assets/horse_sheet_joke_1.png）
+      // ネタ枠4コマ透過PNGシート（最大3画像まで自動読込：assets/horse_sheet_joke_1.png 〜 3.png）
       const JOKE_SHEET_BASES = [
-        'horse_sheet_joke_1'
+        'horse_sheet_joke_1',
+        'horse_sheet_joke_2',
+        'horse_sheet_joke_3'
       ];
       const SHEET_EXTS = ['.png', '.PNG', '.webp', '.jpg', '.jpeg'];
 
@@ -3005,25 +3037,60 @@
         return null;
       }
 
-      function assignRaceSprites(entrants) {
+      function assignRaceSprites(entrants, contenders = []) {
         const map = {};
         const loadedJokes = horseSprites.jokeSheets.filter(Boolean);
 
-        // ネタ枠（サラリーマン×牛）の登場確率（標準: 1レースで1頭まで約28%、多め: 約65%）
-        const jokeChance = state.jokeHorseMode === 'high' ? 0.65 : (state.jokeHorseMode === 'on' ? 0.28 : 0);
-        let jokeTargetNum = null;
-        if (loadedJokes.length > 0 && jokeChance > 0 && entrants.length > 0 && Math.random() < jokeChance) {
-          // 写真判定に出る可能性が高い馬も含めてランダムに1頭をサラリーマン×牛に選出
-          jokeTargetNum = entrants[Math.floor(Math.random() * entrants.length)];
+        // まずは全馬に通常の8枠スプライトを割り当て
+        entrants.forEach(num => {
+          map[num] = getNormalHorseSprite(num);
+        });
+
+        if (loadedJokes.length === 0 || entrants.length === 0) {
+          currentRaceMeta.spriteMap = map;
+          return;
         }
 
-        entrants.forEach(num => {
-          if (jokeTargetNum !== null && num === jokeTargetNum) {
-            map[num] = loadedJokes[0];
-          } else {
-            map[num] = getNormalHorseSprite(num);
+        // 登録済みのネタ馬（最大3画像）をシャッフルして被りなく使えるようにする
+        const shuffledJokes = [...loadedJokes];
+        for (let i = shuffledJokes.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffledJokes[i], shuffledJokes[j]] = [shuffledJokes[j], shuffledJokes[i]];
+        }
+
+        const isChaos = state.chaosMode || state.jokeHorseMode === 'chaos';
+
+        if (isChaos) {
+          // カオスモード：写真判定メンバー（contenders）に必ずネタ馬を割り当て（複数登録時は可能な限り別々のネタ馬を投入）
+          const targetPool = contenders.length > 0 ? [...contenders] : [...entrants];
+          for (let i = targetPool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [targetPool[i], targetPool[j]] = [targetPool[j], targetPool[i]];
           }
-        });
+          const assignCount = Math.min(targetPool.length, shuffledJokes.length);
+          for (let i = 0; i < assignCount; i++) {
+            map[targetPool[i]] = shuffledJokes[i];
+          }
+        } else if (state.jokeHorseMode === 'high') {
+          // 多めモード：約65%の確率で1〜2頭にネタ馬を割り当て（写真判定メンバーを優先）
+          if (Math.random() < 0.65) {
+            const targetPool = contenders.length > 0 ? [...contenders] : [...entrants];
+            for (let i = targetPool.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [targetPool[i], targetPool[j]] = [targetPool[j], targetPool[i]];
+            }
+            const desired = Math.min(targetPool.length, shuffledJokes.length, Math.random() < 0.45 ? 2 : 1);
+            for (let i = 0; i < desired; i++) {
+              map[targetPool[i]] = shuffledJokes[i];
+            }
+          }
+        } else if (state.jokeHorseMode === 'on') {
+          // 標準モード：約28%の確率で1頭にランダムなネタ馬（1〜3画像から選出）を割り当て
+          if (Math.random() < 0.28) {
+            const targetNum = entrants[Math.floor(Math.random() * entrants.length)];
+            map[targetNum] = shuffledJokes[0];
+          }
+        }
 
         currentRaceMeta.spriteMap = map;
       }
@@ -3953,6 +4020,18 @@
         btnG1Toggle.classList.toggle('g1-special-on', canEnableG1 && state.g1SpecialMode);
       }
 
+      function updateChaosToggleUI() {
+        const isChaos = !!state.chaosMode;
+        btnChaosToggle.textContent = isChaos ? '🎭 カオス: ON (必出)' : '🎭 カオス: OFF';
+        btnChaosToggle.title = isChaos
+          ? 'カオスモードON：写真判定にネタ馬が必ず登場します（クリックでOFF）'
+          : 'ONにすると写真判定にネタ馬が必ず登場します';
+        btnChaosToggle.classList.toggle('chaos-on', isChaos);
+        if (jokeHorseModeSelect) {
+          jokeHorseModeSelect.value = isChaos ? 'chaos' : state.jokeHorseMode;
+        }
+      }
+
       // ===== 状態保存・復元 =====
       function saveState() {
         try {
@@ -3970,7 +4049,8 @@
             jokeHorseMode: state.jokeHorseMode,
             tempo: state.tempo,
             fanfareStyle: state.fanfareStyle,
-            g1SpecialMode: state.g1SpecialMode
+            g1SpecialMode: state.g1SpecialMode,
+            chaosMode: state.chaosMode
           }));
         } catch (e) { }
       }
@@ -3997,6 +4077,7 @@
             tempo: state.tempo,
             fanfareStyle: state.fanfareStyle,
             g1SpecialMode: state.g1SpecialMode,
+            chaosMode: state.chaosMode,
             drawnNumbers: [],
             remainingNumbers: [],
             reachNumbers: []
@@ -4152,6 +4233,9 @@
         }
 
         stopActiveAudioPlayer();
+        // 前回レースのゴール直前フレーム・写真判定残像を一瞬も映さないため両Canvasを事前クリア
+        ctx.clearRect(0, 0, raceCanvas.width, raceCanvas.height);
+        pCtx.clearRect(0, 0, photoCanvas.width, photoCanvas.height);
         isBlackoutTriggered = false;
         currentWinnerNum = null;
         currentContenders = [];
@@ -4174,6 +4258,7 @@
         document.getElementById('race-round-title').textContent = `第 ${raceNo} レース`;
         raceG1Pill.textContent = '⭐ GⅠ特別・リーチ馬強制決着';
         raceG1Pill.classList.toggle('show', currentRaceMeta.wasG1Special);
+        raceChaosPill.classList.toggle('show', state.chaosMode || state.jokeHorseMode === 'chaos');
         raceWeatherPill.textContent = weather.label;
         document.getElementById('race-remaining-pill').textContent = `残り ${state.remainingNumbers.length} 頭`;
 
@@ -4428,14 +4513,15 @@
             const j = Math.floor(Math.random() * (i + 1));
             [currentContenders[i], currentContenders[j]] = [currentContenders[j], currentContenders[i]];
           }
+          assignRaceSprites(currentContenders, currentContenders);
         }
 
         const count = entrants.length;
         const laneSpacing = count > 1 ? Math.min(38, 300 / (count - 1)) : 0;
         const startY = 335 - ((count - 1) * laneSpacing) / 2;
 
-        // レースごとの馬イラスト（通常8枠＋ネタ馬）を割り当て
-        assignRaceSprites(entrants);
+        // レースごとの馬イラスト（通常8枠＋ネタ馬最大3画像）を割り当て
+        assignRaceSprites(entrants, currentContenders);
 
         const horses = entrants.map((num, idx) => {
           const isWinner = (num === currentWinnerNum);
@@ -4929,7 +5015,10 @@
           }
         }
 
-        raceAnimId = requestAnimationFrame(renderFrame);
+        renderFrame(startTime);
+        if (!isBlackoutTriggered) {
+          raceAnimId = requestAnimationFrame(renderFrame);
+        }
       }
 
       // ===== リアル競り合い＆写真判定カットイン =====
@@ -4960,6 +5049,8 @@
 
         const W = photoCanvas.width;
         const H = photoCanvas.height;
+        // 前回レースの写真判定フリーズ画像を確実に消去
+        pCtx.clearRect(0, 0, W, H);
         const totalMs = timingCfg.totalMs;
         const slowStartMs = timingCfg.slowStartMs;
         const flashAtMs = timingCfg.flashAtMs;
@@ -5469,6 +5560,8 @@
           }
         }
 
+        // オーバーレイ表示前に1フレーム目を同期描画し、前回ゴール画像の一瞬の映り込みを完全防止
+        renderPhotoFrame(startTime);
         photoAnimId = requestAnimationFrame(renderPhotoFrame);
       }
 
@@ -5519,8 +5612,9 @@
               flashAtMs: cfg.photoFlashMs
             };
 
-        blackoutOverlay.classList.add('active');
+        // 先に最新レースの写真判定1フレーム目を描画してからオーバーレイを表示（前回のゴール残像を完全防止）
         startPhotoFinishCutin(currentContenders, currentWinnerNum, timingCfg);
+        blackoutOverlay.classList.add('active');
         playDrumroll(Math.max(0.7, timingCfg.flashAtMs / 1000));
 
         setTimeout(() => {
@@ -6034,7 +6128,32 @@
       });
 
       jokeHorseModeSelect.addEventListener('change', () => {
-        state.jokeHorseMode = jokeHorseModeSelect.value;
+        const val = jokeHorseModeSelect.value;
+        if (val === 'chaos') {
+          state.chaosMode = true;
+          state.jokeHorseMode = 'chaos';
+        } else {
+          state.chaosMode = false;
+          state.jokeHorseMode = val;
+          state.prevJokeHorseMode = val;
+        }
+        updateChaosToggleUI();
+        saveState();
+      });
+
+      btnChaosToggle.addEventListener('click', () => {
+        state.chaosMode = !state.chaosMode;
+        if (state.chaosMode) {
+          if (state.jokeHorseMode !== 'chaos') {
+            state.prevJokeHorseMode = state.jokeHorseMode;
+          }
+          state.jokeHorseMode = 'chaos';
+        } else {
+          state.jokeHorseMode = (state.prevJokeHorseMode && state.prevJokeHorseMode !== 'chaos')
+            ? state.prevJokeHorseMode
+            : 'on';
+        }
+        updateChaosToggleUI();
         saveState();
       });
 
@@ -6531,7 +6650,15 @@
           }
           if (saved.jokeHorseMode) {
             state.jokeHorseMode = saved.jokeHorseMode;
-            jokeHorseModeSelect.value = saved.jokeHorseMode;
+            if (saved.jokeHorseMode !== 'chaos') {
+              state.prevJokeHorseMode = saved.jokeHorseMode;
+            } else {
+              state.chaosMode = true;
+            }
+          }
+          if (typeof saved.chaosMode === 'boolean') {
+            state.chaosMode = saved.chaosMode;
+            if (state.chaosMode) state.jokeHorseMode = 'chaos';
           }
           if (saved.tempo && TEMPO_CONFIG[saved.tempo]) state.tempo = saved.tempo;
           if (saved.fanfareStyle) {
@@ -6550,6 +6677,7 @@
         applyCustomBranding();
         updateTempoUI();
         updateG1ToggleUI();
+        updateChaosToggleUI();
 
         // 全9種類のMP3と馬イラストスプライトをバックグラウンドで事前読み込み
         preloadAllAssetAudio();
