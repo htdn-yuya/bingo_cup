@@ -2927,11 +2927,16 @@
         'horse_sheet_7',
         'horse_sheet_8'
       ];
-      // ネタ枠4コマ透過PNGシート（最大3画像まで自動読込：assets/horse_sheet_joke_1.png 〜 3.png）
+      // ネタ枠4コマ透過PNGシート（最大8頭まで自動読込：assets/horse_sheet_joke_1.png 〜 8.png）
       const JOKE_SHEET_BASES = [
         'horse_sheet_joke_1',
         'horse_sheet_joke_2',
-        'horse_sheet_joke_3'
+        'horse_sheet_joke_3',
+        'horse_sheet_joke_4',
+        'horse_sheet_joke_5',
+        'horse_sheet_joke_6',
+        'horse_sheet_joke_7',
+        'horse_sheet_joke_8'
       ];
       const SHEET_EXTS = ['.png', '.PNG', '.webp', '.jpg', '.jpeg'];
 
@@ -2962,7 +2967,7 @@
 
       const horseSprites = {
         wakuSheets: new Array(8).fill(null),      // 8枠個別4コマシート
-        jokeSheets: new Array(JOKE_SHEET_BASES.length).fill(null), // ネタ枠4コマシート（サラリーマン×牛）
+        jokeSheets: new Array(JOKE_SHEET_BASES.length).fill(null), // ネタ枠4コマシート（最大8頭）
         legacySheet: null                         // 旧単体シートフォールバック
       };
 
@@ -3076,7 +3081,7 @@
           );
         });
 
-        // 2. ネタ枠シート（サラリーマン×牛：horse_sheet_joke_1.png）を読み込み
+        // 2. ネタ枠シート（horse_sheet_joke_1.png 〜 8.png）を読み込み
         JOKE_SHEET_BASES.forEach((base, idx) => {
           loadImageCandidates(
             buildCandidatesForBase(base),
@@ -3147,7 +3152,7 @@
           return;
         }
 
-        // 登録済みのネタ馬（最大3画像）をシャッフルして被りなく使えるようにする
+        // 登録済みのネタ馬（最大8頭）をシャッフルして被りなく使えるようにする
         const shuffledJokes = [...loadedJokes];
         for (let i = shuffledJokes.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
@@ -3181,7 +3186,7 @@
             }
           }
         } else if (state.jokeHorseMode === 'on') {
-          // 標準モード：約28%の確率で1頭にランダムなネタ馬（1〜3画像から選出）を割り当て
+          // 標準モード：約28%の確率で1頭にランダムなネタ馬（1〜8頭から選出）を割り当て
           if (Math.random() < 0.28) {
             const targetNum = entrants[Math.floor(Math.random() * entrants.length)];
             map[targetNum] = shuffledJokes[0];
@@ -4615,7 +4620,7 @@
         const laneSpacing = count > 1 ? Math.min(38, 300 / (count - 1)) : 0;
         const startY = 335 - ((count - 1) * laneSpacing) / 2;
 
-        // レースごとの馬イラスト（通常8枠＋ネタ馬最大3画像）を割り当て
+        // レースごとの馬イラスト（通常8枠＋ネタ馬最大8頭）を割り当て
         assignRaceSprites(entrants, currentContenders);
 
         const horses = entrants.map((num, idx) => {
