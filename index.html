@@ -2712,31 +2712,31 @@
         return state.autoHorseNames[num] || '';
       }
 
-      // ===== 馬イラストスプライト読み込み＆自動背景透過エンジン =====
-      const NORMAL_HORSE_PATHS = [
-        './assets/horse_1.png',
-        './assets/horse_2.png',
-        './assets/horse_3.png',
-        './assets/horse_4.png',
-        './assets/horse_5.png',
-        './assets/horse_6.png',
-        './assets/horse_7.png',
-        './assets/horse_8.png'
+      // ===== 馬イラストスプライト読み込み（写真判定＆1着確定用・劇画調3コマ走行アニメ対応） =====
+      const NORMAL_HORSE_SPECS = [
+        { a: './assets/horse_1.png', b: './assets/horse_1_b.png', c: './assets/horse_1_c.png' },
+        { a: './assets/horse_2.png', b: './assets/horse_2_b.png', c: './assets/horse_2_c.png' },
+        { a: './assets/horse_3.png', b: './assets/horse_3_b.png', c: './assets/horse_3_c.png' },
+        { a: './assets/horse_4.png', b: './assets/horse_4_b.png', c: './assets/horse_4_c.png' },
+        { a: './assets/horse_5.png', b: './assets/horse_5_b.png', c: './assets/horse_5_c.png' },
+        { a: './assets/horse_6.png', b: './assets/horse_6_b.png', c: './assets/horse_6_c.png' },
+        { a: './assets/horse_7.png', b: './assets/horse_7_b.png', c: './assets/horse_7_c.png' },
+        { a: './assets/horse_8.png', b: './assets/horse_8_b.png', c: './assets/horse_8_c.png' }
       ];
-      const JOKE_HORSE_PATHS = [
-        './assets/horse_joke_1.png',
-        './assets/horse_joke_2.png',
-        './assets/horse_joke_3.png',
-        './assets/horse_joke_4.png'
+      const JOKE_HORSE_SPECS = [
+        { a: './assets/horse_joke_1.png', b: './assets/horse_joke_1_b.png', c: './assets/horse_joke_1_c.png' },
+        { a: './assets/horse_joke_2.png', b: './assets/horse_joke_2_b.png', c: './assets/horse_joke_2_c.png' },
+        { a: './assets/horse_joke_3.png', b: './assets/horse_joke_3_b.png', c: './assets/horse_joke_3_c.png' },
+        { a: './assets/horse_joke_4.png', b: './assets/horse_joke_4_b.png', c: './assets/horse_joke_4_c.png' }
       ];
 
       const horseSprites = {
-        normal: new Array(NORMAL_HORSE_PATHS.length).fill(null),
-        joke: new Array(JOKE_HORSE_PATHS.length).fill(null)
+        normal: new Array(NORMAL_HORSE_SPECS.length).fill(null),
+        joke: new Array(JOKE_HORSE_SPECS.length).fill(null)
       };
 
       // 白背景で保存された画像でも外周フラッドフィルで自動透過し、描画しやすいサイズへ最適化
-      function processHorseImage(img) {
+      function processHorseFrame(img) {
         try {
           const maxW = 640;
           const scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
@@ -2752,7 +2752,7 @@
           const imgData = octx.getImageData(0, 0, w, h);
           const data = imgData.data;
 
-          // 四隅のピクセルがすでに透明ならそのまま利用
+          // 四隅のピクセルがすでに透明なら透過処理をスキップしてそのままCanvasを返す
           const corners = [
             0,
             (w - 1) * 4,
@@ -2827,155 +2827,71 @@
           }
 
           octx.putImageData(imgData, 0, 0);
-          return buildAnimatedHorseParts(off);
+          return off;
         } catch (e) {
           // file://直開き時のCORS制限などは元画像をそのまま返す
-          return { full: img, body: null, backLegs: null, frontLegs: null };
+          return img;
         }
       }
 
-      // 透過済み馬イラストを「胴体」「後脚」「前脚」の3パーツへ事前分割（つなぎ目は滑らかにフェード）
-      function buildAnimatedHorseParts(fullCanvas) {
-        const w = fullCanvas.width;
-        const h = fullCanvas.height;
-
-        const makePart = (maskFn) => {
-          const c = document.createElement('canvas');
-          c.width = w;
-          c.height = h;
-          const cx = c.getContext('2d', { willReadFrequently: true });
-          cx.drawImage(fullCanvas, 0, 0);
-          const id = cx.getImageData(0, 0, w, h);
-          const d = id.data;
-          for (let y = 0; y < h; y++) {
-            const yn = y / h;
-            for (let x = 0; x < w; x++) {
-              const o = (y * w + x) * 4;
-              if (d[o + 3] === 0) continue;
-              const factor = maskFn(x / w, yn);
-              if (factor <= 0) {
-                d[o + 3] = 0;
-              } else if (factor < 1) {
-                d[o + 3] = Math.round(d[o + 3] * factor);
-              }
-            }
-          }
-          cx.putImageData(id, 0, 0);
-          return c;
-        };
-
-        const smoothStep = (edge0, edge1, v) => {
-          const t = Math.max(0, Math.min(1, (v - edge0) / (edge1 - edge0)));
-          return t * t * (3 - 2 * t);
-        };
-
-        // 胴体・騎手・頭・尻尾（中央のお腹・腹帯は y=0.68 まで残し、左右の脚エリアは y=0.58〜0.64 でフェード）
-        const body = makePart((xn, yn) => {
-          const isMidBelly = xn > 0.37 && xn < 0.61;
-          if (isMidBelly) {
-            return 1 - smoothStep(0.64, 0.70, yn);
-          }
-          return 1 - smoothStep(0.57, 0.63, yn);
-        });
-
-        // 後脚パーツ（左側 x: 0〜0.47, y: 0.54〜1.00）
-        const backLegs = makePart((xn, yn) => {
-          const yMask = smoothStep(0.54, 0.61, yn);
-          const xMask = 1 - smoothStep(0.41, 0.47, xn);
-          return yMask * xMask;
-        });
-
-        // 前脚パーツ（右側 x: 0.53〜1.00, y: 0.54〜1.00）
-        const frontLegs = makePart((xn, yn) => {
-          const yMask = smoothStep(0.54, 0.61, yn);
-          const xMask = smoothStep(0.53, 0.60, xn);
-          return yMask * xMask;
-        });
-
-        return { full: fullCanvas, body, backLegs, frontLegs };
-      }
-
-      // 3パーツ分離ギャロップ描画（前脚・後脚を関節ピボットで力強くスイング）
+      // 写真判定用：劇画調イラストの純粋な3コマ（未配置時は2コマ）切り替え描画（不自然な首切り抜き・全体揺れなし）
       function drawAnimatedHorseSprite(targetCtx, spriteObj, drawW, drawH, cycle, anchorX = 0.52, anchorY = 0.62) {
         const left = -drawW * anchorX;
         const top = -drawH * anchorY;
+        if (!spriteObj) return;
 
-        if (!spriteObj || !spriteObj.body || !spriteObj.backLegs || !spriteObj.frontLegs) {
-          const img = spriteObj && spriteObj.full ? spriteObj.full : spriteObj;
-          if (!img) return;
-          const g = Math.sin(cycle);
-          targetCtx.save();
-          targetCtx.rotate(Math.cos(cycle) * 0.05);
-          targetCtx.scale(1 + g * 0.03, 1 - g * 0.02);
-          targetCtx.drawImage(img, left, top, drawW, drawH);
-          targetCtx.restore();
-          return;
-        }
+        // 読み込み済みのコマを配列化（最大3コマ：A=標準伸展 → B=抱え込み → C=首を低く突き出す全力スプリント）
+        const frames = [spriteObj.full];
+        if (spriteObj.frameB) frames.push(spriteObj.frameB);
+        if (spriteObj.frameC) frames.push(spriteObj.frameC);
 
-        const backWave = Math.sin(cycle);
-        const frontWave = Math.sin(cycle + 0.65);
+        // ギャロップ周期（1周期 = 2π）に合わせて等間隔にコマを切り替え
+        const norm = ((cycle / (Math.PI * 2)) % 1 + 1) % 1;
+        const frameIdx = Math.floor(norm * frames.length) % frames.length;
+        const img = frames[frameIdx] || spriteObj.full || spriteObj;
 
-        // 後脚：蹴り出し状態から前方（反時計回り）へ大きく引き寄せる
-        const backAngle = -0.32 + backWave * 0.36;
-        const backScaleY = 1 - Math.max(0, -backWave) * 0.16;
+        targetCtx.drawImage(img, left, top, drawW, drawH);
+      }
 
-        // 前脚：伸ばした状態から後方（時計回り）へ力強く掻き込む
-        const frontAngle = 0.30 + frontWave * 0.36;
-        const frontScaleY = 1 - Math.max(0, frontWave) * 0.16;
+      function loadHorseSpec(spec, targetArr, idx) {
+        const imgA = new Image();
+        imgA.onload = () => {
+          if (imgA.naturalWidth <= 0) return;
+          const entry = {
+            full: processHorseFrame(imgA),
+            frameB: null,
+            frameC: null
+          };
+          targetArr[idx] = entry;
 
-        // 1. 後脚を描画（股関節ピボット）
-        const backPivotX = left + drawW * 0.28;
-        const backPivotY = top + drawH * 0.58;
-        targetCtx.save();
-        targetCtx.translate(backPivotX, backPivotY);
-        targetCtx.rotate(backAngle);
-        targetCtx.scale(1, backScaleY);
-        targetCtx.drawImage(spriteObj.backLegs, -drawW * 0.28, -drawH * 0.58, drawW, drawH);
-        targetCtx.restore();
-
-        // 2. 前脚を描画（肩関節ピボット）
-        const frontPivotX = left + drawW * 0.66;
-        const frontPivotY = top + drawH * 0.58;
-        targetCtx.save();
-        targetCtx.translate(frontPivotX, frontPivotY);
-        targetCtx.rotate(frontAngle);
-        targetCtx.scale(1, frontScaleY);
-        targetCtx.drawImage(spriteObj.frontLegs, -drawW * 0.66, -drawH * 0.58, drawW, drawH);
-        targetCtx.restore();
-
-        // 3. 胴体・騎手・頭・尻尾を手前に重ねて描画（付け根の継ぎ目を自然にカバー）
-        targetCtx.save();
-        targetCtx.rotate(Math.cos(cycle) * 0.042);
-        targetCtx.drawImage(spriteObj.body, left, top, drawW, drawH);
-        targetCtx.restore();
+          if (spec.b) {
+            const imgB = new Image();
+            imgB.onload = () => {
+              if (imgB.naturalWidth > 0) entry.frameB = processHorseFrame(imgB);
+            };
+            imgB.onerror = () => { entry.frameB = null; };
+            imgB.src = spec.b;
+          }
+          if (spec.c) {
+            const imgC = new Image();
+            imgC.onload = () => {
+              if (imgC.naturalWidth > 0) entry.frameC = processHorseFrame(imgC);
+            };
+            imgC.onerror = () => { entry.frameC = null; };
+            imgC.src = spec.c;
+          }
+        };
+        imgA.onerror = () => { targetArr[idx] = null; };
+        imgA.src = spec.a;
       }
 
       function preloadHorseSprites() {
-        NORMAL_HORSE_PATHS.forEach((src, idx) => {
-          const img = new Image();
-          img.onload = () => {
-            if (img.naturalWidth > 0) {
-              horseSprites.normal[idx] = processHorseImage(img);
-            }
-          };
-          img.onerror = () => { horseSprites.normal[idx] = null; };
-          img.src = src;
-        });
-
-        JOKE_HORSE_PATHS.forEach((src, idx) => {
-          const img = new Image();
-          img.onload = () => {
-            if (img.naturalWidth > 0) {
-              horseSprites.joke[idx] = processHorseImage(img);
-            }
-          };
-          img.onerror = () => { horseSprites.joke[idx] = null; };
-          img.src = src;
-        });
+        NORMAL_HORSE_SPECS.forEach((spec, idx) => loadHorseSpec(spec, horseSprites.normal, idx));
+        JOKE_HORSE_SPECS.forEach((spec, idx) => loadHorseSpec(spec, horseSprites.joke, idx));
       }
 
       function getNormalHorseSprite(num) {
-        const wakuIdx = (num - 1) % NORMAL_HORSE_PATHS.length;
+        const wakuIdx = (num - 1) % NORMAL_HORSE_SPECS.length;
         if (horseSprites.normal[wakuIdx]) return horseSprites.normal[wakuIdx];
         const loaded = horseSprites.normal.filter(Boolean);
         if (loaded.length === 0) return null;
@@ -3041,6 +2957,7 @@
       // 同時再生用の独立チャンネル（Web Audio コントローラ）
       let standbyCtrl = null;
       let standbyStarting = false;
+      let standbyGeneration = 0;
       let hoofCtrl = null;
       let cheerCtrl = null;
       let drumrollCtrl = null;
@@ -3191,16 +3108,23 @@
         }
       }
 
-      // 待機BGM（スタート画面・履歴画面でループ再生、ローカル差し替え優先＆iPhoneでも確実に小さめ音量）
-      function startStandbyBgm() {
-        if (!state.soundEnabled) return;
+      // 待機BGM（スタート画面・履歴画面でループ再生、世代トークン管理でファンファーレとの重複を完全防止）
+      function canPlayStandbyNow() {
+        if (!state.soundEnabled) return false;
         const active = getActiveScreenName();
-        if (active !== 'start' && active !== 'history') return;
-        if (bingoCelebrationModal.classList.contains('active')) return;
-        if (audioModal.classList.contains('active')) return;
+        if (active !== 'start' && active !== 'history') return false;
+        if (bingoCelebrationModal.classList.contains('active')) return false;
+        if (audioModal.classList.contains('active')) return false;
+        return true;
+      }
+
+      function startStandbyBgm() {
+        if (!canPlayStandbyNow()) return;
         if (standbyCtrl || standbyStarting) return;
 
+        const myGen = ++standbyGeneration;
         standbyStarting = true;
+
         (async () => {
           let buf = null;
           if (localAudioBuffers.standby_bgm || localAudioRaw.standby_bgm) {
@@ -3211,35 +3135,35 @@
           }
 
           standbyStarting = false;
-          if (!state.soundEnabled || standbyCtrl) return;
-          const nowActive = getActiveScreenName();
-          if (nowActive !== 'start' && nowActive !== 'history') return;
-          if (bingoCelebrationModal.classList.contains('active')) return;
-          if (audioModal.classList.contains('active')) return;
+          if (myGen !== standbyGeneration || standbyCtrl || !canPlayStandbyNow()) return;
 
           if (buf && audioCtx) {
             standbyCtrl = playWebAudioBuffer(buf, { loop: true, volume: 0.26 });
           } else {
-            // file:// 環境など fetch 不可時のフォールバック
+            // file:// 環境など fetch 不可時のフォールバック（再生開始後も世代と画面を再確認）
             const a = new Audio(localAudioUrls.standby_bgm || ASSET_AUDIO.standby_bgm);
             a.loop = true;
             a.volume = 0.26;
-            a.play().then(() => {
-              if (!state.soundEnabled || standbyCtrl) {
-                a.pause();
-                return;
+            const ctrl = {
+              stop() {
+                try { a.pause(); a.currentTime = 0; } catch (e) { }
               }
-              standbyCtrl = {
-                stop() {
-                  try { a.pause(); } catch (e) { }
-                }
-              };
-            }).catch(() => { });
+            };
+            standbyCtrl = ctrl;
+            a.play().then(() => {
+              if (myGen !== standbyGeneration || standbyCtrl !== ctrl || !canPlayStandbyNow()) {
+                ctrl.stop();
+                if (standbyCtrl === ctrl) standbyCtrl = null;
+              }
+            }).catch(() => {
+              if (standbyCtrl === ctrl) standbyCtrl = null;
+            });
           }
         })();
       }
 
       function stopStandbyBgm() {
+        standbyGeneration++;
         standbyStarting = false;
         if (standbyCtrl) {
           try { standbyCtrl.stop(); } catch (e) { }
@@ -4465,65 +4389,23 @@
             }))
           : [];
 
+        // 通常レースは元の可愛い図形描画の馬で走行（ゴール前の写真判定から一気に劇画調へ切り替わるメリハリ演出）
         function drawHorse(x, y, horse, tSec, hasTurboAura) {
-          const gallop = Math.sin(tSec * 22 + horse.phase);
-          const bounceY = gallop * 3.8;
+          const gallop = Math.sin(tSec * 23 + horse.phase);
+          const bounceY = gallop * 3.5;
 
           ctx.save();
           ctx.translate(x, y + bounceY);
 
           if (horse.isReach || hasTurboAura) {
-            const auraGrad = ctx.createLinearGradient(-82, 0, 38, 0);
+            const auraGrad = ctx.createLinearGradient(-82, 0, 32, 0);
             auraGrad.addColorStop(0, 'rgba(250, 204, 21, 0)');
-            auraGrad.addColorStop(0.6, horse.isReach ? 'rgba(250, 204, 21, 0.58)' : 'rgba(250, 204, 21, 0.36)');
-            auraGrad.addColorStop(1, horse.isReach ? 'rgba(254, 240, 138, 0.88)' : 'rgba(250, 204, 21, 0.52)');
+            auraGrad.addColorStop(0.6, horse.isReach ? 'rgba(250, 204, 21, 0.55)' : 'rgba(250, 204, 21, 0.35)');
+            auraGrad.addColorStop(1, horse.isReach ? 'rgba(254, 240, 138, 0.85)' : 'rgba(250, 204, 21, 0.5)');
             ctx.fillStyle = auraGrad;
             ctx.beginPath();
-            ctx.ellipse(-14, -2, horse.isReach ? 56 : 46, horse.isReach ? 20 : 15, 0, 0, Math.PI * 2);
+            ctx.ellipse(-20, 0, horse.isReach ? 56 : 46, horse.isReach ? 20 : 15, 0, 0, Math.PI * 2);
             ctx.fill();
-          }
-
-          if (horse.sprite) {
-            // 地面の影
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
-            ctx.beginPath();
-            ctx.ellipse(0, 17 - bounceY * 0.45, 26, 6, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            // 劇画調イラストスプライト描画（コンパクトサイズ 92x61 ＋ 前脚・後脚の独立ギャロップ動作）
-            const cycle = tSec * 20 + horse.phase;
-            const drawW = 92;
-            const drawH = 61;
-            drawAnimatedHorseSprite(ctx, horse.sprite, drawW, drawH, cycle, 0.52, 0.64);
-
-            // 馬番バッジ（左後ろに視認性高く配置）
-            const badgeW = horse.num >= 100 ? 36 : 30;
-            const badgeH = 20;
-            const badgeX = -56;
-            const badgeY = -17;
-            drawRoundedRect(badgeX, badgeY, badgeW, badgeH, 5);
-            ctx.fillStyle = horse.waku.hex;
-            ctx.fill();
-            ctx.strokeStyle = horse.isReach ? '#fef08a' : '#f9e596';
-            ctx.lineWidth = horse.isReach ? 3 : 2;
-            ctx.stroke();
-
-            ctx.fillStyle = horse.waku.text;
-            ctx.font = 'bold 14px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(String(horse.num), badgeX + badgeW / 2, badgeY + badgeH / 2 + 1);
-
-            if (horse.isReach) {
-              ctx.fillStyle = '#f59e0b';
-              ctx.fillRect(badgeX - 4, badgeY - 14, 44, 13);
-              ctx.fillStyle = '#fff';
-              ctx.font = '900 10px sans-serif';
-              ctx.fillText('🔥リーチ', badgeX + 18, badgeY - 7);
-            }
-
-            ctx.restore();
-            return;
           }
 
           ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
@@ -5036,8 +4918,9 @@
 
         function drawDetailedHorse(ctx2, x, y, r, gallopT) {
           const cycle = gallopT * 15 + r.phase;
-          const bodyBob = Math.sin(cycle) * 5.5;
-          const bodyPitch = Math.cos(cycle) * 0.045;
+          // スプライト時は全体のグラグラ回転・上下跳ねを撤廃（脚の2コマ切替と首の突き出しでリアルに演出）
+          const bodyBob = r.sprite ? 0 : (Math.sin(cycle) * 5.5);
+          const bodyPitch = r.sprite ? 0 : (Math.cos(cycle) * 0.045);
           const neckReach = Math.sin(cycle - 0.5) * 7;
 
           ctx2.save();
@@ -6403,17 +6286,29 @@
         preloadAllAssetAudio();
         preloadHorseSprites();
 
-        // ブラウザの自動再生制限対策：最初のクリック/タップ/キー操作でAudioContextを解放＆待機BGMを開始
-        const unlockStandby = () => {
+        // ブラウザの自動再生制限対策：最初の操作でAudioContextを解放（開始系ボタン押下時は待機BGMを起動しない）
+        const unlockStandby = (e) => {
+          document.removeEventListener('touchstart', unlockStandby);
+          document.removeEventListener('pointerdown', unlockStandby);
+          document.removeEventListener('keydown', unlockStandby);
           initAudio();
-          const active = getActiveScreenName();
-          if (state.soundEnabled && (active === 'start' || active === 'history')) {
+
+          const target = e && e.target;
+          if (target && typeof target.closest === 'function') {
+            if (target.closest('#btn-start-game, #btn-next-race, #btn-open-audio, #btn-bingo-shout, #btn-sound')) {
+              return;
+            }
+          }
+          if (e && e.type === 'keydown' && (e.code === 'Space' || e.code === 'Enter')) {
+            return;
+          }
+          if (canPlayStandbyNow()) {
             startStandbyBgm();
           }
         };
-        document.addEventListener('touchstart', unlockStandby, { once: true, passive: true });
-        document.addEventListener('pointerdown', unlockStandby, { once: true });
-        document.addEventListener('keydown', unlockStandby, { once: true });
+        document.addEventListener('touchstart', unlockStandby, { passive: true });
+        document.addEventListener('pointerdown', unlockStandby);
+        document.addEventListener('keydown', unlockStandby);
 
         fetch('./assets/race.mp4', { method: 'HEAD' })
           .then(res => {
