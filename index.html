@@ -1786,6 +1786,21 @@
       word-break: break-all;
     }
 
+    .bg-preview-thumb {
+      display: none;
+      margin-top: 8px;
+      width: 100%;
+      max-height: 110px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid rgba(212, 175, 55, 0.55);
+      background: #020c07;
+    }
+
+    .bg-preview-thumb.show {
+      display: block;
+    }
+
     .qr-img-wrap {
       background: #fff;
       display: inline-block;
@@ -2036,8 +2051,7 @@
               <button id="btn-open-names" class="btn btn-outline btn-sm" type="button">🐎 馬名カスタマイズ</button>
               <button id="btn-open-audio" class="btn btn-outline btn-sm" type="button">🎵 ローカル音源</button>
               <button id="btn-open-qr" class="btn btn-outline btn-sm" type="button">📱 参加者カードQR</button>
-              <button id="btn-load-sheet" class="btn btn-outline btn-sm" type="button" title="assets/horse_sheet_1.png〜8.png / horse_sheet_joke_1.png を自動読込（クリックで複数ファイル手動読込も可）">🖼️ 馬シート: 確認中…</button>
-              <input id="input-local-sheet" type="file" accept="image/*" multiple style="display:none;" />
+              <button id="btn-open-bg" class="btn btn-outline btn-sm" type="button" title="ゴール背景（昼・ナイター）や開催画面の背景画像をローカルからアップロードして差し替えできます">🖼️ 背景画像差し替え</button>
             </div>
             <p class="kbd-hint"><span class="kbd-key">Space</span> / <span class="kbd-key">Enter</span> で進行可能</p>
           </div>
@@ -2292,6 +2306,48 @@
 
       <div class="btn-row" style="margin-top:10px;">
         <button id="btn-close-audio" class="btn btn-gold btn-sm" type="button">完了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル2-B：ローカル背景画像差し替え -->
+  <div id="bg-modal" class="modal-backdrop sans">
+    <div class="modal-box">
+      <h3>🖼️ 背景画像差し替え</h3>
+      <p>PC・スマホ内の画像ファイルを選んで背景だけを差し替えできます（サーバーへは送信されず、このブラウザ内だけで表示されます）。</p>
+
+      <div class="audio-upload-item">
+        <label>🏟️ ゴール背景（昼：晴・曇・雨用）</label>
+        <div class="audio-upload-row">
+          <input id="input-local-bg-day" type="file" accept="image/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
+          <button id="btn-clear-bg-day" class="btn btn-danger btn-sm" type="button">解除</button>
+        </div>
+        <div id="status-local-bg-day" class="audio-status-text">未設定（assets/goal_bg_day.jpg を使用）</div>
+        <img id="preview-local-bg-day" class="bg-preview-thumb" alt="ゴール背景（昼）プレビュー" />
+      </div>
+
+      <div class="audio-upload-item">
+        <label>🌙 ゴール背景（ナイター用）</label>
+        <div class="audio-upload-row">
+          <input id="input-local-bg-night" type="file" accept="image/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
+          <button id="btn-clear-bg-night" class="btn btn-danger btn-sm" type="button">解除</button>
+        </div>
+        <div id="status-local-bg-night" class="audio-status-text">未設定（assets/goal_bg_night.jpg を使用）</div>
+        <img id="preview-local-bg-night" class="bg-preview-thumb" alt="ゴール背景（ナイター）プレビュー" />
+      </div>
+
+      <div class="audio-upload-item">
+        <label>🏆 開催画面（オープニング）背景</label>
+        <div class="audio-upload-row">
+          <input id="input-local-bg-opening" type="file" accept="image/*" style="color:#fff; font-size:0.8rem; max-width:100%;" />
+          <button id="btn-clear-bg-opening" class="btn btn-danger btn-sm" type="button">解除</button>
+        </div>
+        <div id="status-local-bg-opening" class="audio-status-text">未設定（assets/opening-bg.jpg を使用）</div>
+        <img id="preview-local-bg-opening" class="bg-preview-thumb" alt="開催画面背景プレビュー" />
+      </div>
+
+      <div class="btn-row" style="margin-top:10px;">
+        <button id="btn-close-bg" class="btn btn-gold btn-sm" type="button">完了</button>
       </div>
     </div>
   </div>
@@ -2628,8 +2684,7 @@
       const btnOpenNames = document.getElementById('btn-open-names');
       const btnOpenAudio = document.getElementById('btn-open-audio');
       const btnOpenQr = document.getElementById('btn-open-qr');
-      const btnLoadSheet = document.getElementById('btn-load-sheet');
-      const inputLocalSheet = document.getElementById('input-local-sheet');
+      const btnOpenBg = document.getElementById('btn-open-bg');
       const btnSkipOpening = document.getElementById('btn-skip-opening');
       const btnToHistory = document.getElementById('btn-to-history');
       const btnNextRace = document.getElementById('btn-next-race');
@@ -2677,6 +2732,21 @@
       const btnTestStandby = document.getElementById('btn-test-standby');
       const btnClearStandby = document.getElementById('btn-clear-standby');
       const btnCloseAudio = document.getElementById('btn-close-audio');
+
+      const bgModal = document.getElementById('bg-modal');
+      const inputLocalBgDay = document.getElementById('input-local-bg-day');
+      const inputLocalBgNight = document.getElementById('input-local-bg-night');
+      const inputLocalBgOpening = document.getElementById('input-local-bg-opening');
+      const statusLocalBgDay = document.getElementById('status-local-bg-day');
+      const statusLocalBgNight = document.getElementById('status-local-bg-night');
+      const statusLocalBgOpening = document.getElementById('status-local-bg-opening');
+      const previewLocalBgDay = document.getElementById('preview-local-bg-day');
+      const previewLocalBgNight = document.getElementById('preview-local-bg-night');
+      const previewLocalBgOpening = document.getElementById('preview-local-bg-opening');
+      const btnClearBgDay = document.getElementById('btn-clear-bg-day');
+      const btnClearBgNight = document.getElementById('btn-clear-bg-night');
+      const btnClearBgOpening = document.getElementById('btn-clear-bg-opening');
+      const btnCloseBg = document.getElementById('btn-close-bg');
 
       const qrModal = document.getElementById('qr-modal');
       const qrCodeImg = document.getElementById('qr-code-img');
@@ -2747,10 +2817,20 @@
 
       // リアルゴール背景（昼・ナイター2枚体制：assets/goal_bg_day.jpg / goal_bg_night.jpg）
       const GOAL_BG_EXTS = ['.jpg', '.jpeg', '.png', '.webp', '.JPG', '.JPEG', '.PNG'];
+      const defaultGoalBgSprites = {
+        day: null,
+        night: null
+      };
       const goalBgSprites = {
         day: null,
         night: null
       };
+      const localBgOverrides = {
+        day: false,
+        night: false,
+        opening: false
+      };
+      let localOpeningBgUrl = null;
 
       const horseSprites = {
         wakuSheets: new Array(8).fill(null),      // 8枠個別4コマシート
@@ -2820,25 +2900,15 @@
         return true;
       }
 
-      function updateSheetStatusUI() {
-        if (!btnLoadSheet) return;
-        const wakuLoaded = horseSprites.wakuSheets.filter(Boolean).length;
-        const jokeLoaded = horseSprites.jokeSheets.filter(Boolean).length;
-        const bgLoaded = (goalBgSprites.day ? 1 : 0) + (goalBgSprites.night ? 1 : 0);
-        const bgText = bgLoaded > 0 ? ` +🏟背景${bgLoaded}` : '';
-        if (wakuLoaded > 0 || jokeLoaded > 0) {
-          const jokeText = jokeLoaded > 0 ? ' +🐄ネタ' : '';
-          btnLoadSheet.textContent = `✅ 馬シート: ${wakuLoaded}/8枠${jokeText}${bgText}`;
-          btnLoadSheet.title = `8枠シート ${wakuLoaded}/8・ネタ枠 ${jokeLoaded}/1・リアル背景 ${bgLoaded}/2 読込済（クリックでローカルから複数選択・差し替え可能）`;
-        } else if (horseSprites.legacySheet) {
-          btnLoadSheet.textContent = `✅ 馬シート: 共通読込済${bgText}`;
-          btnLoadSheet.title = `共通シート読込済・リアル背景 ${bgLoaded}/2 読込済。horse_sheet_1.png〜8.png を配置すると全8枠キャラ別になります`;
-        } else if (bgLoaded > 0) {
-          btnLoadSheet.textContent = `✅ リアル背景: ${bgLoaded}/2枚`;
-          btnLoadSheet.title = `リアル背景 ${bgLoaded}/2 読込済（クリックで馬シート・背景画像を複数選択できます）`;
+      function updateBgStatusUI() {
+        if (!btnOpenBg) return;
+        const customCount = (localBgOverrides.day ? 1 : 0) + (localBgOverrides.night ? 1 : 0) + (localBgOverrides.opening ? 1 : 0);
+        if (customCount > 0) {
+          btnOpenBg.textContent = `✅ 背景画像 (${customCount}件変更中)`;
+          btnOpenBg.title = `ローカル画像で ${customCount} 件の背景を差し替え中（クリックで変更・解除）`;
         } else {
-          btnLoadSheet.textContent = '📂 馬シート・背景を選択';
-          btnLoadSheet.title = 'assets/horse_sheet_1.png〜8.png / horse_sheet_joke_1.png / goal_bg_day.jpg / goal_bg_night.jpg を自動読込。クリックして複数選択も可能です';
+          btnOpenBg.textContent = '🖼️ 背景画像差し替え';
+          btnOpenBg.title = 'ゴール背景（昼・ナイター）や開催画面の背景画像をローカルからアップロードして差し替えできます';
         }
       }
 
@@ -2873,9 +2943,8 @@
             buildCandidatesForBase(base),
             (img) => {
               horseSprites.wakuSheets[idx] = makeSheetSpriteEntry(img);
-              updateSheetStatusUI();
             },
-            () => updateSheetStatusUI()
+            null
           );
         });
 
@@ -2885,9 +2954,8 @@
             buildCandidatesForBase(base),
             (img) => {
               horseSprites.jokeSheets[idx] = makeSheetSpriteEntry(img);
-              updateSheetStatusUI();
             },
-            () => updateSheetStatusUI()
+            null
           );
         });
 
@@ -2896,9 +2964,8 @@
           LEGACY_SINGLE_SHEET_CANDIDATES,
           (img) => {
             horseSprites.legacySheet = makeSheetSpriteEntry(img);
-            updateSheetStatusUI();
           },
-          () => updateSheetStatusUI()
+          null
         );
 
         // 4. リアルゴール背景（昼：goal_bg_day / ナイター：goal_bg_night）
@@ -2911,18 +2978,18 @@
         loadImageCandidates(
           buildBgCandidates('goal_bg_day'),
           (img) => {
-            goalBgSprites.day = img;
-            updateSheetStatusUI();
+            defaultGoalBgSprites.day = img;
+            if (!localBgOverrides.day) goalBgSprites.day = img;
           },
-          () => updateSheetStatusUI()
+          null
         );
         loadImageCandidates(
           buildBgCandidates('goal_bg_night'),
           (img) => {
-            goalBgSprites.night = img;
-            updateSheetStatusUI();
+            defaultGoalBgSprites.night = img;
+            if (!localBgOverrides.night) goalBgSprites.night = img;
           },
-          () => updateSheetStatusUI()
+          null
         );
       }
 
@@ -6188,16 +6255,19 @@
         qrModal.classList.remove('active');
       });
 
-      // ローカル馬シート手動選択（複数枚まとめて選択可能・ファイル名から1〜8枠やjokeを自動振り分け）
-      btnLoadSheet.addEventListener('click', () => {
-        inputLocalSheet.click();
+      // 背景画像差し替えモーダル（ゴール背景・昼 / ゴール背景・ナイター / 開催画面背景）
+      btnOpenBg.addEventListener('click', () => {
+        bgModal.classList.add('active');
       });
 
-      inputLocalSheet.addEventListener('change', (e) => {
-        const files = e.target.files ? Array.from(e.target.files) : [];
-        if (files.length === 0) return;
+      btnCloseBg.addEventListener('click', () => {
+        bgModal.classList.remove('active');
+      });
 
-        files.forEach(file => {
+      function bindGoalBgUpload(inputEl, clearBtn, statusEl, previewEl, slot, defaultMsg) {
+        inputEl.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
           const reader = new FileReader();
           reader.onload = (ev) => {
             const dataUrl = ev.target && ev.target.result;
@@ -6205,30 +6275,75 @@
             const img = new Image();
             img.onload = () => {
               if (img.naturalWidth <= 0) return;
-              const lower = file.name.toLowerCase();
-              if (lower.includes('goal_bg') || lower.includes('bg_day') || lower.includes('bg_night')) {
-                if (lower.includes('night')) {
-                  goalBgSprites.night = img;
-                } else {
-                  goalBgSprites.day = img;
-                }
-              } else if (lower.includes('joke') || lower.includes('cow') || lower.includes('ushi')) {
-                horseSprites.jokeSheets[0] = makeSheetSpriteEntry(img);
-              } else {
-                const m = lower.match(/([1-8])(?=\.[^.]+$)/);
-                if (m) {
-                  horseSprites.wakuSheets[parseInt(m[1], 10) - 1] = makeSheetSpriteEntry(img);
-                } else {
-                  horseSprites.legacySheet = makeSheetSpriteEntry(img);
-                }
-              }
-              updateSheetStatusUI();
+              goalBgSprites[slot] = img;
+              localBgOverrides[slot] = true;
+              statusEl.textContent = `✅ 差し替え中: ${file.name}`;
+              previewEl.src = dataUrl;
+              previewEl.classList.add('show');
+              updateBgStatusUI();
             };
             img.src = dataUrl;
           };
           reader.readAsDataURL(file);
         });
-        inputLocalSheet.value = '';
+
+        clearBtn.addEventListener('click', () => {
+          localBgOverrides[slot] = false;
+          goalBgSprites[slot] = defaultGoalBgSprites[slot];
+          inputEl.value = '';
+          statusEl.textContent = defaultMsg;
+          previewEl.src = '';
+          previewEl.classList.remove('show');
+          updateBgStatusUI();
+        });
+      }
+
+      bindGoalBgUpload(
+        inputLocalBgDay,
+        btnClearBgDay,
+        statusLocalBgDay,
+        previewLocalBgDay,
+        'day',
+        '未設定（assets/goal_bg_day.jpg を使用）'
+      );
+
+      bindGoalBgUpload(
+        inputLocalBgNight,
+        btnClearBgNight,
+        statusLocalBgNight,
+        previewLocalBgNight,
+        'night',
+        '未設定（assets/goal_bg_night.jpg を使用）'
+      );
+
+      inputLocalBgOpening.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (localOpeningBgUrl) {
+          URL.revokeObjectURL(localOpeningBgUrl);
+        }
+        localOpeningBgUrl = URL.createObjectURL(file);
+        localBgOverrides.opening = true;
+        screens.opening.style.backgroundImage =
+          `radial-gradient(circle at 50% 50%, rgba(16, 77, 49, 0.35), rgba(3, 18, 11, 0.82)), url("${localOpeningBgUrl}")`;
+        statusLocalBgOpening.textContent = `✅ 差し替え中: ${file.name}`;
+        previewLocalBgOpening.src = localOpeningBgUrl;
+        previewLocalBgOpening.classList.add('show');
+        updateBgStatusUI();
+      });
+
+      btnClearBgOpening.addEventListener('click', () => {
+        if (localOpeningBgUrl) {
+          URL.revokeObjectURL(localOpeningBgUrl);
+          localOpeningBgUrl = null;
+        }
+        localBgOverrides.opening = false;
+        screens.opening.style.backgroundImage = '';
+        inputLocalBgOpening.value = '';
+        statusLocalBgOpening.textContent = '未設定（assets/opening-bg.jpg を使用）';
+        previewLocalBgOpening.src = '';
+        previewLocalBgOpening.classList.remove('show');
+        updateBgStatusUI();
       });
 
       // リーチ馬登録
@@ -6332,6 +6447,10 @@
         }
         if (audioModal.classList.contains('active')) {
           if (e.code === 'Escape') btnCloseAudio.click();
+          return;
+        }
+        if (bgModal.classList.contains('active')) {
+          if (e.code === 'Escape') bgModal.classList.remove('active');
           return;
         }
         if (qrModal.classList.contains('active')) {
