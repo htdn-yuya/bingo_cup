@@ -446,8 +446,9 @@
     }
 
     .options-grid {
-      display: flex;
-      justify-content: center;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
       width: 100%;
     }
 
@@ -501,7 +502,7 @@
 
     .option-select {
       width: auto;
-      min-width: 200px;
+      min-width: 160px;
       background: #062116;
       color: var(--gold-light);
       border: 1px solid var(--gold);
@@ -996,6 +997,26 @@
       color: #fef08a;
       letter-spacing: 0.08em;
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+    }
+
+    .winner-horse-sprite-wrap {
+      display: none;
+      width: clamp(190px, 32vw, 280px);
+      aspect-ratio: 3 / 2;
+      margin-top: 2px;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 14px rgba(212, 175, 55, 0.35));
+      animation: winnerPop 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    }
+
+    .winner-horse-sprite-wrap.show {
+      display: block;
+    }
+
+    #winner-horse-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
     }
 
     /* 本物の競馬場風・電光着順掲示板 */
@@ -1997,6 +2018,14 @@
                   <option value="off">表示しない</option>
                 </select>
               </div>
+              <div class="option-card">
+                <div class="option-title">🎭 ネタ馬・騎手</div>
+                <select id="joke-horse-mode-select" class="option-select">
+                  <option value="on">ランダム登場（標準）</option>
+                  <option value="high">多めに登場（カオス）</option>
+                  <option value="off">OFF（競走馬のみ）</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -2087,6 +2116,9 @@
               <div class="saddlecloth-waku" id="winner-waku-label">1枠</div>
               <div class="saddlecloth-num" id="winner-number">1</div>
               <div class="saddlecloth-sub">1st PLACE</div>
+            </div>
+            <div id="winner-horse-sprite-wrap" class="winner-horse-sprite-wrap">
+              <canvas id="winner-horse-canvas" width="360" height="240"></canvas>
             </div>
             <div id="winner-horse-name" class="winner-horse-name sans"></div>
           </div>
@@ -2500,6 +2532,7 @@
         customNamesText: '',
         customNamesMap: {},
         horseNameMode: 'auto', // 'auto' | 'custom_only' | 'off'
+        jokeHorseMode: 'on',   // 'on' | 'high' | 'off'
         sortMode: 'drawn', // 'drawn' | 'asc' | 'board'
         soundEnabled: true,
         g1SpecialMode: false,
@@ -2516,7 +2549,8 @@
         thirdNum: null,
         finishTime: '1:58.4',
         wasReachWinner: false,
-        wasG1Special: false
+        wasG1Special: false,
+        spriteMap: {}
       };
 
       // ローカル音源管理（Web Audio API用バッファ＋フォールバックURL）
@@ -2582,6 +2616,10 @@
       const btnFullscreen = document.getElementById('btn-fullscreen');
       const btnSound = document.getElementById('btn-sound');
       const horseNameModeSelect = document.getElementById('horsename-mode-select');
+      const jokeHorseModeSelect = document.getElementById('joke-horse-mode-select');
+      const winnerHorseSpriteWrap = document.getElementById('winner-horse-sprite-wrap');
+      const winnerHorseCanvas = document.getElementById('winner-horse-canvas');
+      const wCtx = winnerHorseCanvas.getContext('2d');
 
       const btnStartGame = document.getElementById('btn-start-game');
       const btnResumeSaved = document.getElementById('btn-resume-saved');
@@ -2672,6 +2710,195 @@
           state.autoHorseNames = generateAutoHorseNames(Math.max(100, state.maxNumber));
         }
         return state.autoHorseNames[num] || '';
+      }
+
+      // ===== 馬イラストスプライト読み込み＆自動背景透過エンジン =====
+      const NORMAL_HORSE_PATHS = [
+        './assets/horse_1.png',
+        './assets/horse_2.png',
+        './assets/horse_3.png',
+        './assets/horse_4.png',
+        './assets/horse_5.png',
+        './assets/horse_6.png',
+        './assets/horse_7.png',
+        './assets/horse_8.png'
+      ];
+      const JOKE_HORSE_PATHS = [
+        './assets/horse_joke_1.png',
+        './assets/horse_joke_2.png',
+        './assets/horse_joke_3.png',
+        './assets/horse_joke_4.png'
+      ];
+
+      const horseSprites = {
+        normal: new Array(NORMAL_HORSE_PATHS.length).fill(null),
+        joke: new Array(JOKE_HORSE_PATHS.length).fill(null)
+      };
+
+      // 白背景で保存された画像でも外周フラッドフィルで自動透過し、描画しやすいサイズへ最適化
+      function processHorseImage(img) {
+        try {
+          const maxW = 640;
+          const scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
+          const w = Math.max(1, Math.round(img.naturalWidth * scale));
+          const h = Math.max(1, Math.round(img.naturalHeight * scale));
+
+          const off = document.createElement('canvas');
+          off.width = w;
+          off.height = h;
+          const octx = off.getContext('2d', { willReadFrequently: true });
+          octx.drawImage(img, 0, 0, w, h);
+
+          const imgData = octx.getImageData(0, 0, w, h);
+          const data = imgData.data;
+
+          // 四隅のピクセルがすでに透明ならそのまま利用
+          const corners = [
+            0,
+            (w - 1) * 4,
+            ((h - 1) * w) * 4,
+            ((h - 1) * w + (w - 1)) * 4
+          ];
+          let opaqueWhiteCorners = 0;
+          corners.forEach(idx => {
+            if (data[idx + 3] > 230 && data[idx] > 235 && data[idx + 1] > 235 && data[idx + 2] > 235) {
+              opaqueWhiteCorners++;
+            }
+          });
+          if (opaqueWhiteCorners < 2) {
+            return off;
+          }
+
+          // 外周から白系ピクセルをBFSで探索して背景のみ透過（馬体の白い毛は輪郭線で守られる）
+          const visited = new Uint8Array(w * h);
+          const queue = new Int32Array(w * h);
+          let head = 0;
+          let tail = 0;
+
+          const isBgWhite = (pIdx) => {
+            const o = pIdx * 4;
+            const r = data[o], g = data[o + 1], b = data[o + 2], a = data[o + 3];
+            if (a < 20) return true;
+            const minC = Math.min(r, g, b);
+            const maxC = Math.max(r, g, b);
+            return minC > 226 && (maxC - minC) < 28;
+          };
+
+          const enqueueIfBg = (x, y) => {
+            const p = y * w + x;
+            if (!visited[p] && isBgWhite(p)) {
+              visited[p] = 1;
+              queue[tail++] = p;
+            }
+          };
+
+          for (let x = 0; x < w; x++) {
+            enqueueIfBg(x, 0);
+            enqueueIfBg(x, h - 1);
+          }
+          for (let y = 0; y < h; y++) {
+            enqueueIfBg(0, y);
+            enqueueIfBg(w - 1, y);
+          }
+
+          while (head < tail) {
+            const p = queue[head++];
+            const o = p * 4;
+            data[o + 3] = 0;
+            const x = p % w;
+            const y = (p - x) / w;
+            if (x > 0) enqueueIfBg(x - 1, y);
+            if (x < w - 1) enqueueIfBg(x + 1, y);
+            if (y > 0) enqueueIfBg(x, y - 1);
+            if (y < h - 1) enqueueIfBg(x, y + 1);
+          }
+
+          // 輪郭エッジの白フリンジを軽くフェザー処理
+          for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+              const p = y * w + x;
+              if (visited[p]) continue;
+              const o = p * 4;
+              const minC = Math.min(data[o], data[o + 1], data[o + 2]);
+              if (minC > 210 && (visited[p - 1] || visited[p + 1] || visited[p - w] || visited[p + w])) {
+                data[o + 3] = Math.min(data[o + 3], 120);
+              }
+            }
+          }
+
+          octx.putImageData(imgData, 0, 0);
+          return off;
+        } catch (e) {
+          // file://直開き時のCORS制限などは元画像をそのまま返す
+          return img;
+        }
+      }
+
+      function preloadHorseSprites() {
+        NORMAL_HORSE_PATHS.forEach((src, idx) => {
+          const img = new Image();
+          img.onload = () => {
+            if (img.naturalWidth > 0) {
+              horseSprites.normal[idx] = processHorseImage(img);
+            }
+          };
+          img.onerror = () => { horseSprites.normal[idx] = null; };
+          img.src = src;
+        });
+
+        JOKE_HORSE_PATHS.forEach((src, idx) => {
+          const img = new Image();
+          img.onload = () => {
+            if (img.naturalWidth > 0) {
+              horseSprites.joke[idx] = processHorseImage(img);
+            }
+          };
+          img.onerror = () => { horseSprites.joke[idx] = null; };
+          img.src = src;
+        });
+      }
+
+      function getNormalHorseSprite(num) {
+        const wakuIdx = (num - 1) % NORMAL_HORSE_PATHS.length;
+        if (horseSprites.normal[wakuIdx]) return horseSprites.normal[wakuIdx];
+        const loaded = horseSprites.normal.filter(Boolean);
+        if (loaded.length === 0) return null;
+        return loaded[(num - 1) % loaded.length];
+      }
+
+      function assignRaceSprites(entrants) {
+        const map = {};
+        const loadedJokes = horseSprites.joke
+          .map((sp, idx) => (sp ? { sp, idx } : null))
+          .filter(Boolean);
+
+        // ネタ馬リストをシャッフル（同じレース内でネタ馬が重複しないように）
+        for (let i = loadedJokes.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [loadedJokes[i], loadedJokes[j]] = [loadedJokes[j], loadedJokes[i]];
+        }
+
+        const jokeProb = state.jokeHorseMode === 'high' ? 0.42 : (state.jokeHorseMode === 'on' ? 0.18 : 0);
+        const maxJokes = state.jokeHorseMode === 'high'
+          ? Math.min(loadedJokes.length, Math.max(2, Math.ceil(entrants.length * 0.45)))
+          : Math.min(loadedJokes.length, 2);
+
+        let jokeUsed = 0;
+        const shuffledEntrants = [...entrants];
+        for (let i = shuffledEntrants.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffledEntrants[i], shuffledEntrants[j]] = [shuffledEntrants[j], shuffledEntrants[i]];
+        }
+
+        shuffledEntrants.forEach(num => {
+          if (jokeProb > 0 && jokeUsed < maxJokes && Math.random() < jokeProb) {
+            map[num] = loadedJokes[jokeUsed++].sp;
+          } else {
+            map[num] = getNormalHorseSprite(num);
+          }
+        });
+
+        currentRaceMeta.spriteMap = map;
       }
 
       // ===== Web Audio API 事前読み込みハイブリッド音声エンジン（スマホ完全対応） =====
@@ -3605,6 +3832,7 @@
             customNamesText: state.customNamesText,
             customNamesMap: state.customNamesMap,
             horseNameMode: state.horseNameMode,
+            jokeHorseMode: state.jokeHorseMode,
             tempo: state.tempo,
             fanfareStyle: state.fanfareStyle,
             g1SpecialMode: state.g1SpecialMode
@@ -3630,6 +3858,7 @@
             customNamesText: state.customNamesText,
             customNamesMap: state.customNamesMap,
             horseNameMode: state.horseNameMode,
+            jokeHorseMode: state.jokeHorseMode,
             tempo: state.tempo,
             fanfareStyle: state.fanfareStyle,
             g1SpecialMode: state.g1SpecialMode,
@@ -4070,6 +4299,9 @@
         const laneSpacing = count > 1 ? Math.min(38, 300 / (count - 1)) : 0;
         const startY = 335 - ((count - 1) * laneSpacing) / 2;
 
+        // レースごとの馬イラスト（通常8枠＋ネタ馬）を割り当て
+        assignRaceSprites(entrants);
+
         const horses = entrants.map((num, idx) => {
           const isWinner = (num === currentWinnerNum);
           const isContender = currentContenders.includes(num);
@@ -4078,6 +4310,7 @@
             num,
             name: getHorseName(num),
             waku: getWaku(num),
+            sprite: currentRaceMeta.spriteMap[num] || null,
             laneY: startY + idx * laneSpacing,
             isWinner,
             isContender,
@@ -4117,21 +4350,71 @@
           : [];
 
         function drawHorse(x, y, horse, tSec, hasTurboAura) {
-          const gallop = Math.sin(tSec * 23 + horse.phase);
-          const bounceY = gallop * 3.5;
+          const gallop = Math.sin(tSec * 22 + horse.phase);
+          const bounceY = gallop * 3.8;
 
           ctx.save();
           ctx.translate(x, y + bounceY);
 
           if (horse.isReach || hasTurboAura) {
-            const auraGrad = ctx.createLinearGradient(-82, 0, 32, 0);
+            const auraGrad = ctx.createLinearGradient(-95, 0, 46, 0);
             auraGrad.addColorStop(0, 'rgba(250, 204, 21, 0)');
-            auraGrad.addColorStop(0.6, horse.isReach ? 'rgba(250, 204, 21, 0.55)' : 'rgba(250, 204, 21, 0.35)');
-            auraGrad.addColorStop(1, horse.isReach ? 'rgba(254, 240, 138, 0.85)' : 'rgba(250, 204, 21, 0.5)');
+            auraGrad.addColorStop(0.6, horse.isReach ? 'rgba(250, 204, 21, 0.58)' : 'rgba(250, 204, 21, 0.36)');
+            auraGrad.addColorStop(1, horse.isReach ? 'rgba(254, 240, 138, 0.88)' : 'rgba(250, 204, 21, 0.52)');
             ctx.fillStyle = auraGrad;
             ctx.beginPath();
-            ctx.ellipse(-20, 0, horse.isReach ? 56 : 46, horse.isReach ? 20 : 15, 0, 0, Math.PI * 2);
+            ctx.ellipse(-18, -2, horse.isReach ? 68 : 54, horse.isReach ? 26 : 19, 0, 0, Math.PI * 2);
             ctx.fill();
+          }
+
+          if (horse.sprite) {
+            // 地面の影
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+            ctx.beginPath();
+            ctx.ellipse(0, 22 - bounceY * 0.45, 36, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 劇画調イラストスプライト描画（ギャロップ回転＆伸縮で疾走感を演出）
+            const pitch = Math.cos(tSec * 22 + horse.phase) * 0.055;
+            const scaleX = 1 + gallop * 0.032;
+            const scaleY = 1 - gallop * 0.024;
+            const drawW = 128;
+            const drawH = 85;
+
+            ctx.save();
+            ctx.rotate(pitch);
+            ctx.scale(scaleX, scaleY);
+            ctx.drawImage(horse.sprite, -drawW * 0.52, -drawH * 0.64, drawW, drawH);
+            ctx.restore();
+
+            // 馬番バッジ（左後ろに視認性高く配置）
+            const badgeW = horse.num >= 100 ? 38 : 32;
+            const badgeH = 22;
+            const badgeX = -68;
+            const badgeY = -22;
+            drawRoundedRect(badgeX, badgeY, badgeW, badgeH, 5);
+            ctx.fillStyle = horse.waku.hex;
+            ctx.fill();
+            ctx.strokeStyle = horse.isReach ? '#fef08a' : '#f9e596';
+            ctx.lineWidth = horse.isReach ? 3 : 2;
+            ctx.stroke();
+
+            ctx.fillStyle = horse.waku.text;
+            ctx.font = 'bold 14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(horse.num), badgeX + badgeW / 2, badgeY + badgeH / 2 + 1);
+
+            if (horse.isReach) {
+              ctx.fillStyle = '#f59e0b';
+              ctx.fillRect(badgeX - 4, badgeY - 14, 44, 13);
+              ctx.fillStyle = '#fff';
+              ctx.font = '900 10px sans-serif';
+              ctx.fillText('🔥リーチ', badgeX + 18, badgeY - 7);
+            }
+
+            ctx.restore();
+            return;
           }
 
           ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
@@ -4611,6 +4894,7 @@
             num,
             name: getHorseName(num),
             waku: getWaku(num),
+            sprite: (currentRaceMeta.spriteMap && currentRaceMeta.spriteMap[num]) || getNormalHorseSprite(num),
             coat: COATS[num % COATS.length],
             y,
             scale,
@@ -4643,7 +4927,7 @@
 
         function drawDetailedHorse(ctx2, x, y, r, gallopT) {
           const cycle = gallopT * 15 + r.phase;
-          const bodyBob = Math.sin(cycle) * 5;
+          const bodyBob = Math.sin(cycle) * 5.5;
           const bodyPitch = Math.cos(cycle) * 0.045;
           const neckReach = Math.sin(cycle - 0.5) * 7;
 
@@ -4653,19 +4937,52 @@
           ctx2.rotate(bodyPitch);
 
           if (r.isReach) {
-            const rg = ctx2.createRadialGradient(10, 0, 10, 10, 0, 115);
-            rg.addColorStop(0, 'rgba(250, 204, 21, 0.55)');
+            const rg = ctx2.createRadialGradient(10, 0, 10, 10, 0, 130);
+            rg.addColorStop(0, 'rgba(250, 204, 21, 0.58)');
             rg.addColorStop(1, 'rgba(250, 204, 21, 0)');
             ctx2.fillStyle = rg;
             ctx2.beginPath();
-            ctx2.ellipse(0, 0, 118, 52, 0, 0, Math.PI * 2);
+            ctx2.ellipse(0, 0, 132, 62, 0, 0, Math.PI * 2);
             ctx2.fill();
           }
 
           ctx2.fillStyle = 'rgba(0, 0, 0, 0.36)';
           ctx2.beginPath();
-          ctx2.ellipse(0, 50 - bodyBob * 0.5, 62, 11, 0, 0, Math.PI * 2);
+          ctx2.ellipse(0, 56 - bodyBob * 0.5, 76, 13, 0, 0, Math.PI * 2);
           ctx2.fill();
+
+          if (r.sprite) {
+            const drawW = 280;
+            const drawH = 186;
+            const stretchX = 1 + Math.sin(cycle) * 0.028;
+            const stretchY = 1 - Math.sin(cycle) * 0.022;
+
+            ctx2.save();
+            ctx2.scale(stretchX, stretchY);
+            // 鼻先が x + 110 付近に来てゴールスリット線を切るように配置
+            ctx2.drawImage(r.sprite, -drawW * 0.54, -drawH * 0.62, drawW, drawH);
+
+            // 鞍のゼッケン位置に枠色＆馬番を重ね描き
+            ctx2.save();
+            ctx2.translate(-20, -14);
+            ctx2.rotate(0.06);
+            ctx2.fillStyle = r.waku.hex;
+            ctx2.fillRect(-16, -11, 32, 22);
+            ctx2.strokeStyle = '#f9e596';
+            ctx2.lineWidth = 2;
+            ctx2.strokeRect(-16, -11, 32, 22);
+
+            ctx2.fillStyle = r.waku.text;
+            ctx2.font = '900 15px sans-serif';
+            ctx2.textAlign = 'center';
+            ctx2.textBaseline = 'middle';
+            ctx2.fillText(String(r.num), 0, 1);
+            ctx2.restore();
+
+            ctx2.restore();
+            ctx2.restore();
+            return;
+          }
 
           const drawLeg = (hipX, hipY, upperLen, lowerLen, angle1, angle2, color) => {
             const kneeX = hipX + Math.sin(angle1) * upperLen;
@@ -5096,6 +5413,16 @@
         const horseNameEl = document.getElementById('winner-horse-name');
         horseNameEl.textContent = horseName ? `🐎 ${horseName}` : '';
         horseNameEl.style.display = horseName ? 'block' : 'none';
+
+        // 優勝馬のイラスト表示（配置されていれば表示、未配置時は自動非表示）
+        const winSprite = (currentRaceMeta.spriteMap && currentRaceMeta.spriteMap[num]) || getNormalHorseSprite(num);
+        if (winSprite) {
+          wCtx.clearRect(0, 0, winnerHorseCanvas.width, winnerHorseCanvas.height);
+          wCtx.drawImage(winSprite, 0, 0, winnerHorseCanvas.width, winnerHorseCanvas.height);
+          winnerHorseSpriteWrap.classList.add('show');
+        } else {
+          winnerHorseSpriteWrap.classList.remove('show');
+        }
 
         document.getElementById('winner-reach-hit').classList.toggle('show', currentRaceMeta.wasReachWinner);
 
@@ -5542,6 +5869,11 @@
         saveState();
       });
 
+      jokeHorseModeSelect.addEventListener('change', () => {
+        state.jokeHorseMode = jokeHorseModeSelect.value;
+        saveState();
+      });
+
       btnG1Toggle.addEventListener('click', () => {
         if (getActiveReachNumbers().length < 2) {
           updateG1ToggleUI();
@@ -5938,6 +6270,10 @@
             state.horseNameMode = saved.horseNameMode;
             horseNameModeSelect.value = saved.horseNameMode;
           }
+          if (saved.jokeHorseMode) {
+            state.jokeHorseMode = saved.jokeHorseMode;
+            jokeHorseModeSelect.value = saved.jokeHorseMode;
+          }
           if (saved.tempo && TEMPO_CONFIG[saved.tempo]) state.tempo = saved.tempo;
           if (saved.fanfareStyle) {
             state.fanfareStyle = saved.fanfareStyle;
@@ -5956,8 +6292,9 @@
         updateTempoUI();
         updateG1ToggleUI();
 
-        // 全9種類のMP3をバックグラウンドで事前フェッチ（スマホ再生時の遅延・ブロック防止）
+        // 全9種類のMP3と馬イラストスプライトをバックグラウンドで事前読み込み
         preloadAllAssetAudio();
+        preloadHorseSprites();
 
         // ブラウザの自動再生制限対策：最初のクリック/タップ/キー操作でAudioContextを解放＆待機BGMを開始
         const unlockStandby = () => {
