@@ -4513,7 +4513,6 @@
             const j = Math.floor(Math.random() * (i + 1));
             [currentContenders[i], currentContenders[j]] = [currentContenders[j], currentContenders[i]];
           }
-          assignRaceSprites(currentContenders, currentContenders);
         }
 
         const count = entrants.length;
@@ -4570,83 +4569,354 @@
             }))
           : [];
 
-        // 通常レースは元の可愛い図形描画の馬で統一（ゴール前の写真判定でPOP 4コマ馬へ切替）
+        // 通常レース：太め輪郭線＆枠色メンコ・勝負服のゆるかわイラスト調馬（ゴール前の写真判定でPOP 4コマ馬へ切替）
         function drawHorse(x, y, horse, tSec, hasTurboAura) {
-          const gallop = Math.sin(tSec * 23 + horse.phase);
-          const bounceY = gallop * 3.5;
+          const cycle = tSec * 21 + horse.phase;
+          const gallop = Math.sin(cycle);
+          const gallop2 = Math.cos(cycle);
+          const bounceY = gallop * 3.0;
+          const outlineColor = '#3a322d';
+
+          // 馬ごとの自然な茶色毛色バリエーション
+          const coatPalette = [
+            { main: '#bc6f48', dark: '#965434', mane: '#693920' },
+            { main: '#a85f3c', dark: '#824629', mane: '#572d18' },
+            { main: '#c77c52', dark: '#9e5d3a', mane: '#703e22' }
+          ];
+          const coat = coatPalette[horse.num % coatPalette.length];
+          const isBlackWaku = (horse.waku.num === 2);
+
+          // カプセル型の可愛い脚を描くヘルパー
+          const drawCuteLeg = (hipX, hipY, angle, len, fillCol) => {
+            ctx.save();
+            ctx.translate(hipX, hipY);
+            ctx.rotate(angle);
+            ctx.beginPath();
+            ctx.moveTo(-4, 0);
+            ctx.lineTo(-3.2, len - 3);
+            ctx.arc(0, len - 3, 3.2, Math.PI, 0, true);
+            ctx.lineTo(4, 0);
+            ctx.closePath();
+            ctx.fillStyle = fillCol;
+            ctx.fill();
+            ctx.strokeStyle = outlineColor;
+            ctx.lineWidth = 2.1;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+            ctx.restore();
+          };
 
           ctx.save();
           ctx.translate(x, y + bounceY);
 
+          // リーチ馬・追い込み時の金色オーラ
           if (horse.isReach || hasTurboAura) {
-            const auraGrad = ctx.createLinearGradient(-82, 0, 32, 0);
+            const auraGrad = ctx.createLinearGradient(-84, 0, 38, 0);
             auraGrad.addColorStop(0, 'rgba(250, 204, 21, 0)');
-            auraGrad.addColorStop(0.6, horse.isReach ? 'rgba(250, 204, 21, 0.55)' : 'rgba(250, 204, 21, 0.35)');
-            auraGrad.addColorStop(1, horse.isReach ? 'rgba(254, 240, 138, 0.85)' : 'rgba(250, 204, 21, 0.5)');
+            auraGrad.addColorStop(0.6, horse.isReach ? 'rgba(250, 204, 21, 0.56)' : 'rgba(250, 204, 21, 0.35)');
+            auraGrad.addColorStop(1, horse.isReach ? 'rgba(254, 240, 138, 0.88)' : 'rgba(250, 204, 21, 0.52)');
             ctx.fillStyle = auraGrad;
             ctx.beginPath();
-            ctx.ellipse(-20, 0, horse.isReach ? 56 : 46, horse.isReach ? 20 : 15, 0, 0, Math.PI * 2);
+            ctx.ellipse(-18, 0, horse.isReach ? 58 : 48, horse.isReach ? 22 : 17, 0, 0, Math.PI * 2);
             ctx.fill();
           }
 
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+          // 地面の影
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
           ctx.beginPath();
-          ctx.ellipse(0, 16, 22, 6, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 20 - bounceY * 0.35, 25, 5.5, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          ctx.strokeStyle = '#3b2415';
-          ctx.lineWidth = 4;
+          // 馬＆騎手本体（10頭並んでも見やすいコンパクト比率で描画）
+          ctx.save();
+          ctx.scale(0.86, 0.86);
+          ctx.rotate(gallop2 * 0.04);
+          ctx.lineJoin = 'round';
           ctx.lineCap = 'round';
-          const legSwing = gallop * 12;
-          ctx.beginPath();
-          ctx.moveTo(-14, 4);
-          ctx.lineTo(-18 - legSwing, 16);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(14, 4);
-          ctx.lineTo(18 + legSwing, 16);
-          ctx.stroke();
 
-          ctx.fillStyle = (horse.num % 2 === 0) ? '#4a2c18' : '#734525';
+          // 1. 奥側の2本脚（後脚・前脚）
+          drawCuteLeg(-15, 7, 0.62 - gallop * 0.58, 19, coat.dark);
+          drawCuteLeg(14, 7, -0.52 + gallop * 0.58, 19, coat.dark);
+
+          // 2. 尻尾（ふわっと跳ね上がる房）
           ctx.beginPath();
-          ctx.ellipse(0, 0, 22, 10, 0, 0, Math.PI * 2);
+          ctx.moveTo(-20, -1);
+          ctx.quadraticCurveTo(-33, -2 + gallop * 2.5, -40, -12 + gallop * 3.5);
+          ctx.quadraticCurveTo(-32, 7 + gallop * 2, -20, 6);
+          ctx.closePath();
+          ctx.fillStyle = coat.mane;
           ctx.fill();
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
 
+          // 3. たてがみ（首の後ろ側）
           ctx.beginPath();
-          ctx.moveTo(14, -4);
-          ctx.lineTo(27, -14);
-          ctx.lineTo(35, -9);
-          ctx.lineTo(24, 2);
+          ctx.moveTo(11, -7);
+          ctx.lineTo(15, -14);
+          ctx.lineTo(19, -12);
+          ctx.lineTo(23, -18);
+          ctx.lineTo(25, -10);
+          ctx.closePath();
+          ctx.fillStyle = coat.mane;
+          ctx.fill();
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+
+          // 4. 馬の胴体＆首（ころんとした一体シルエット）
+          ctx.beginPath();
+          ctx.ellipse(-1, 2, 22.5, 12.5, 0, 0, Math.PI * 2);
+          ctx.fillStyle = coat.main;
+          ctx.fill();
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.3;
+          ctx.stroke();
+
+          // 首（胴体から頭へなめらかに繋ぐ）
+          ctx.beginPath();
+          ctx.moveTo(11, -6);
+          ctx.quadraticCurveTo(18, -14, 24, -15);
+          ctx.lineTo(30, -5);
+          ctx.quadraticCurveTo(24, 5, 15, 9);
+          ctx.closePath();
+          ctx.fillStyle = coat.main;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(11, -6);
+          ctx.quadraticCurveTo(18, -14, 24, -15);
+          ctx.moveTo(30, -5);
+          ctx.quadraticCurveTo(24, 5, 15, 9);
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.3;
+          ctx.stroke();
+
+          // 5. 腹帯（グレーのベルト）
+          ctx.fillStyle = '#c8d0d8';
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.rect(-4, 5, 7, 9.5);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-0.5, 5.5);
+          ctx.lineTo(-0.5, 14);
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          // 6. 青いゼッケン（鞍下）
+          ctx.fillStyle = '#474fd0';
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.1;
+          ctx.beginPath();
+          ctx.moveTo(-11, -8);
+          ctx.lineTo(6, -8);
+          ctx.quadraticCurveTo(8, -8, 8, -5);
+          ctx.lineTo(8, 5);
+          ctx.quadraticCurveTo(8, 7, 5, 7);
+          ctx.lineTo(-10, 7);
+          ctx.quadraticCurveTo(-12, 7, -12, 4);
+          ctx.lineTo(-12, -5);
+          ctx.quadraticCurveTo(-12, -8, -11, -8);
           ctx.closePath();
           ctx.fill();
-
-          ctx.strokeStyle = '#1f1209';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(-21, -2);
-          ctx.quadraticCurveTo(-30, -4 + gallop * 3, -34, 4);
           ctx.stroke();
 
-          ctx.fillStyle = horse.waku.hex;
-          ctx.fillRect(-10, -7, 18, 12);
-          ctx.strokeStyle = '#d4af37';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(-10, -7, 18, 12);
+          // 7. 手前側の2本脚（後脚・前脚）
+          drawCuteLeg(-12, 8, 0.30 + gallop * 0.58, 19, coat.main);
+          drawCuteLeg(16, 8, -0.22 - gallop * 0.58, 19, coat.main);
 
+          // 8. 馬の頭＆枠色メンコ（頭巾＋耳＋ピンクベージュの鼻先＋丸い目）
+          ctx.save();
+          ctx.translate(28, -13);
+          ctx.rotate(0.42 + gallop2 * 0.05);
+
+          // 奥側の耳（枠色メンコ）
+          ctx.beginPath();
+          ctx.moveTo(-5, -6);
+          ctx.lineTo(-2, -16);
+          ctx.lineTo(3, -7);
+          ctx.closePath();
           ctx.fillStyle = horse.waku.hex;
-          ctx.beginPath();
-          ctx.ellipse(2, -13, 8, 6, -0.3, 0, Math.PI * 2);
           ctx.fill();
-          ctx.beginPath();
-          ctx.arc(10, -18, 4.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#111';
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.0;
           ctx.stroke();
 
+          // 頭全体（メンコ部分：枠色）
+          ctx.beginPath();
+          ctx.ellipse(2, 0, 12.5, 7.8, 0, 0, Math.PI * 2);
+          ctx.fillStyle = horse.waku.hex;
+          ctx.fill();
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+
+          // 鼻先（マズル：肌ベージュ）
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(2, 0, 12.2, 7.5, 0, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.fillStyle = '#eab892';
+          ctx.beginPath();
+          ctx.ellipse(13, 0, 5.8, 8.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+          ctx.restore();
+
+          // 頭の輪郭線を再描画してくっきりさせる
+          ctx.beginPath();
+          ctx.ellipse(2, 0, 12.5, 7.8, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+
+          // 手前側の耳（枠色メンコ）
+          ctx.beginPath();
+          ctx.moveTo(-8, -5);
+          ctx.lineTo(-7, -15);
+          ctx.lineTo(-1, -6);
+          ctx.closePath();
+          ctx.fillStyle = horse.waku.hex;
+          ctx.fill();
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+
+          // 馬の丸い目（黒枠のときだけ白点にして視認性を確保）
+          ctx.fillStyle = isBlackWaku ? '#f8fafc' : '#231f1e';
+          ctx.beginPath();
+          ctx.arc(3.5, -1.8, 1.9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // 9. 騎手（ジョッキー：前傾姿勢のゆるかわデザイン）
+          ctx.save();
+          ctx.translate(-1, -13 + gallop * 1.1);
+
+          // ブーツ（濃いチャコール）
+          ctx.fillStyle = '#31353e';
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(-5, 10);
+          ctx.lineTo(1, 10);
+          ctx.lineTo(1, 17);
+          ctx.lineTo(5, 17);
+          ctx.quadraticCurveTo(6.5, 17, 6.5, 18.8);
+          ctx.quadraticCurveTo(6.5, 20.5, 4, 20.5);
+          ctx.lineTo(-4.5, 20.5);
+          ctx.quadraticCurveTo(-6, 20.5, -6, 18.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // 白ズボン（曲げた太もも＆膝）
+          ctx.fillStyle = '#f1f5f9';
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.1;
+          ctx.beginPath();
+          ctx.moveTo(-10, 1);
+          ctx.quadraticCurveTo(5, -1, 6, 5.5);
+          ctx.quadraticCurveTo(6.5, 11, -3, 13);
+          ctx.lineTo(-5.5, 9.5);
+          ctx.quadraticCurveTo(-1, 8, -0.5, 5.8);
+          ctx.quadraticCurveTo(-7, 6.5, -10.5, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // 勝負服（枠色）
+          ctx.fillStyle = horse.waku.hex;
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.ellipse(-3.5, -2.5, 11, 6.5, 0.28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // 腕（枠色）＆手（肌色）
+          ctx.beginPath();
+          ctx.moveTo(3, -3.5);
+          ctx.lineTo(15, 2.5);
+          ctx.lineTo(13, 6.2);
+          ctx.lineTo(1.5, 1);
+          ctx.closePath();
+          ctx.fillStyle = horse.waku.hex;
+          ctx.fill();
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(15.2, 4.5, 3.0, 0, Math.PI * 2);
+          ctx.fillStyle = '#f7cfb2';
+          ctx.fill();
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 1.9;
+          ctx.stroke();
+
+          // 騎手の頭（丸顔＋黒髪＋枠色ヘルメット＆ツバ）
+          const hx = 8;
+          const hy = -10.5;
+          const hr = 8.4;
+
+          // 顔ベース（肌色）
+          ctx.beginPath();
+          ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+          ctx.fillStyle = '#f7cfb2';
+          ctx.fill();
+
+          // 後ろ髪（黒髪：左下の領域）
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.fillStyle = '#333333';
+          ctx.beginPath();
+          ctx.arc(hx - 4.5, hy + 2.5, 7.2, 0, Math.PI * 2);
+          ctx.fill();
+          // ヘルメット帽体（上半分：枠色）
+          ctx.fillStyle = horse.waku.hex;
+          ctx.beginPath();
+          ctx.ellipse(hx, hy - 3.5, hr + 1.5, 6.2, -0.18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+          ctx.restore();
+
+          // ヘルメットのツバ（前方にちょこんと突き出す）
+          ctx.beginPath();
+          ctx.moveTo(hx + 6.5, hy - 3.0);
+          ctx.lineTo(hx + 12.2, hy - 1.5);
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+
+          // 頭全体の外枠輪郭線
+          ctx.beginPath();
+          ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+          ctx.strokeStyle = outlineColor;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+
+          // 騎手の丸い目
+          ctx.fillStyle = '#231f1e';
+          ctx.beginPath();
+          ctx.arc(hx + 3.6, hy + 1.2, 1.7, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore(); // 騎手終わり
+          ctx.restore(); // 本体終わり
+
+          // 馬番バッジ（左後ろ）
           const badgeW = horse.num >= 100 ? 38 : 32;
           const badgeH = 22;
-          const badgeX = -52;
+          const badgeX = -58;
           const badgeY = -15;
           drawRoundedRect(badgeX, badgeY, badgeW, badgeH, 5);
           ctx.fillStyle = horse.waku.hex;
