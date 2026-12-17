@@ -2036,8 +2036,8 @@
               <button id="btn-open-names" class="btn btn-outline btn-sm" type="button">🐎 馬名カスタマイズ</button>
               <button id="btn-open-audio" class="btn btn-outline btn-sm" type="button">🎵 ローカル音源</button>
               <button id="btn-open-qr" class="btn btn-outline btn-sm" type="button">📱 参加者カードQR</button>
-              <button id="btn-load-sheet" class="btn btn-outline btn-sm" type="button" title="assets/horse_sheet.jpeg等を自動読込。手動選択でローカル即テストも可能">🖼️ 馬シート: 確認中…</button>
-              <input id="input-local-sheet" type="file" accept="image/*" style="display:none;" />
+              <button id="btn-load-sheet" class="btn btn-outline btn-sm" type="button" title="assets/horse_sheet_1.png〜8.png / horse_sheet_joke_1.png を自動読込（クリックで複数ファイル手動読込も可）">🖼️ 馬シート: 確認中…</button>
+              <input id="input-local-sheet" type="file" accept="image/*" multiple style="display:none;" />
             </div>
             <p class="kbd-hint"><span class="kbd-key">Space</span> / <span class="kbd-key">Enter</span> で進行可能</p>
           </div>
@@ -2716,486 +2716,207 @@
         return state.autoHorseNames[num] || '';
       }
 
-      // ===== 馬イラストスプライトエンジン（8コマスプライトシート＋8枠カラー＆毛色自動生成 ＋ 単体画像フォールバック） =====
-      const HORSE_SHEET_CANDIDATES = [
-        './assets/horse_sheet.png',
-        './assets/horse_sheet.jpg',
-        './assets/horse_sheet.jpeg',
-        './assets/horse_sheet.webp',
-        './assets/horse_sheet.PNG',
-        './assets/horse_sheet.JPG',
-        './assets/horse_sheet.JPEG',
-        './assets/horse_sheet.png.jpeg',
-        './assets/horse_sheet.png.jpg',
-        './assets/horse_sheet.jpg.jpeg',
-        './horse_sheet.png',
-        './horse_sheet.jpg',
-        './horse_sheet.jpeg'
-      ];
+      // ===== 馬イラストスプライトエンジン（8枠個別4コマ透過シート＋ネタ枠4コマシート完全対応・CORS不要） =====
       const HORSE_SHEET_COLS = 2;
       const HORSE_SHEET_ROWS = 2;
 
-      const NORMAL_HORSE_SPECS = [
-        { a: './assets/horse_1.png', b: './assets/horse_1_b.png', c: './assets/horse_1_c.png' },
-        { a: './assets/horse_2.png', b: './assets/horse_2_b.png', c: './assets/horse_2_c.png' },
-        { a: './assets/horse_3.png', b: './assets/horse_3_b.png', c: './assets/horse_3_c.png' },
-        { a: './assets/horse_4.png', b: './assets/horse_4_b.png', c: './assets/horse_4_c.png' },
-        { a: './assets/horse_5.png', b: './assets/horse_5_b.png', c: './assets/horse_5_c.png' },
-        { a: './assets/horse_6.png', b: './assets/horse_6_b.png', c: './assets/horse_6_c.png' },
-        { a: './assets/horse_7.png', b: './assets/horse_7_b.png', c: './assets/horse_7_c.png' },
-        { a: './assets/horse_8.png', b: './assets/horse_8_b.png', c: './assets/horse_8_c.png' }
+      // 8枠それぞれの個性別4コマ透過PNGシート（assets/horse_sheet_1.png 〜 horse_sheet_8.png）
+      const WAKU_SHEET_BASES = [
+        'horse_sheet_1',
+        'horse_sheet_2',
+        'horse_sheet_3',
+        'horse_sheet_4',
+        'horse_sheet_5',
+        'horse_sheet_6',
+        'horse_sheet_7',
+        'horse_sheet_8'
       ];
-      const JOKE_HORSE_SPECS = [
-        { a: './assets/horse_joke_1.png', b: './assets/horse_joke_1_b.png', c: './assets/horse_joke_1_c.png' },
-        { a: './assets/horse_joke_2.png', b: './assets/horse_joke_2_b.png', c: './assets/horse_joke_2_c.png' },
-        { a: './assets/horse_joke_3.png', b: './assets/horse_joke_3_b.png', c: './assets/horse_joke_3_c.png' },
-        { a: './assets/horse_joke_4.png', b: './assets/horse_joke_4_b.png', c: './assets/horse_joke_4_c.png' }
+      // ネタ枠4コマ透過PNGシート（サラリーマンが牛に乗って走る：assets/horse_sheet_joke_1.png）
+      const JOKE_SHEET_BASES = [
+        'horse_sheet_joke_1'
       ];
+      const SHEET_EXTS = ['.png', '.PNG', '.webp', '.jpg', '.jpeg'];
 
-      // 8枠カラー変換ターゲット（勝負服＆ヘルメット）＋ 馬の毛色バリエーション
-      const WAKU_PALETTE_TARGETS = [
-        { silk: { mode: 'white' },                     coat: { hShift: 4,   sMul: 0.95, lMul: 1.05 } }, // 1枠: 白服 / 明るい鹿毛
-        { silk: { mode: 'black' },                     coat: { hShift: 0,   sMul: 0.14, lMul: 1.38 } }, // 2枠: 黒服 / 白毛・芦毛
-        { silk: { mode: 'hue', h: 2,   s: 0.84, lMul: 0.96 }, coat: { hShift: -4,  sMul: 1.05, lMul: 0.95 } }, // 3枠: 赤服 / 鹿毛
-        { silk: { mode: 'hue', h: 216, s: 0.84, lMul: 0.96 }, coat: { hShift: 0,   sMul: 0.18, lMul: 1.12 } }, // 4枠: 青服 / 芦毛
-        { silk: { mode: 'hue', h: 48,  s: 0.92, lMul: 1.12 }, coat: { hShift: -6,  sMul: 0.72, lMul: 0.62 } }, // 5枠: 黄服 / 黒鹿毛
-        { silk: { mode: 'hue', h: 138, s: 0.74, lMul: 0.88 }, coat: { hShift: 10,  sMul: 1.12, lMul: 1.02 } }, // 6枠: 緑服 / 栗毛
-        { silk: { mode: 'hue', h: 24,  s: 0.90, lMul: 1.02 }, coat: { hShift: 14,  sMul: 0.92, lMul: 1.18 } }, // 7枠: 橙服 / 尾花栗毛
-        { silk: { mode: 'hue', h: 332, s: 0.82, lMul: 1.04 }, coat: { hShift: -8,  sMul: 0.88, lMul: 0.78 } }  // 8枠: 桃服 / 濃鹿毛
+      // 予備フォールバック（単体共通シート horse_sheet.png のみ配置されている場合）
+      const LEGACY_SINGLE_SHEET_CANDIDATES = [
+        './assets/horse_sheet.png',
+        './assets/horse_sheet.webp',
+        './assets/horse_sheet.jpg',
+        './assets/horse_sheet.jpeg'
       ];
 
       const horseSprites = {
-        sheetVariants: new Array(8).fill(null), // horse_sheet から自動生成した8枠分の8コマスプライト
-        normal: new Array(NORMAL_HORSE_SPECS.length).fill(null),
-        joke: new Array(JOKE_HORSE_SPECS.length).fill(null)
+        wakuSheets: new Array(8).fill(null),      // 8枠個別4コマシート
+        jokeSheets: new Array(JOKE_SHEET_BASES.length).fill(null), // ネタ枠4コマシート（サラリーマン×牛）
+        legacySheet: null                         // 旧単体シートフォールバック
       };
 
-      function rgbToHsl(r, g, b) {
-        r /= 255; g /= 255; b /= 255;
-        const max = Math.max(r, g, b), min = Math.min(r, g, b);
-        let h = 0, s = 0;
-        const l = (max + min) / 2;
-        if (max !== min) {
-          const d = max - min;
-          s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-          switch (max) {
-            case r: h = (g - b) / d + (g < b ? 6 : 0); break;
-            case g: h = (b - r) / d + 2; break;
-            case b: h = (r - g) / d + 4; break;
-          }
-          h *= 60;
-        }
-        return [h, s, l];
-      }
-
-      function hslToRgb(h, s, l) {
-        h = ((h % 360) + 360) % 360;
-        const c = (1 - Math.abs(2 * l - 1)) * s;
-        const x = c * (1 - Math.abs((h / 60) % 2 - 1));
-        const m = l - c / 2;
-        let r1 = 0, g1 = 0, b1 = 0;
-        if (h < 60)      { r1 = c; g1 = x; b1 = 0; }
-        else if (h < 120){ r1 = x; g1 = c; b1 = 0; }
-        else if (h < 180){ r1 = 0; g1 = c; b1 = x; }
-        else if (h < 240){ r1 = 0; g1 = x; b1 = c; }
-        else if (h < 300){ r1 = x; g1 = 0; b1 = c; }
-        else             { r1 = c; g1 = 0; b1 = x; }
-        return [
-          Math.round(Math.max(0, Math.min(255, (r1 + m) * 255))),
-          Math.round(Math.max(0, Math.min(255, (g1 + m) * 255))),
-          Math.round(Math.max(0, Math.min(255, (b1 + m) * 255)))
-        ];
-      }
-
-      // 外周フラッドフィルによる白背景の自動透過（馬体の白いゼッケン・白ズボンは輪郭線で守られる）
-      function removeWhiteBackgroundFromCanvas(canvas) {
-        const w = canvas.width;
-        const h = canvas.height;
-        const octx = canvas.getContext('2d', { willReadFrequently: true });
-        const imgData = octx.getImageData(0, 0, w, h);
-        const data = imgData.data;
-
-        const corners = [
-          0,
-          (w - 1) * 4,
-          ((h - 1) * w) * 4,
-          ((h - 1) * w + (w - 1)) * 4
-        ];
-        let opaqueWhiteCorners = 0;
-        corners.forEach(idx => {
-          if (data[idx + 3] > 230 && data[idx] > 230 && data[idx + 1] > 230 && data[idx + 2] > 230) {
-            opaqueWhiteCorners++;
-          }
-        });
-        if (opaqueWhiteCorners < 2) return canvas;
-
-        const visited = new Uint8Array(w * h);
-        const queue = new Int32Array(w * h);
-        let head = 0, tail = 0;
-
-        const isBgWhite = (pIdx) => {
-          const o = pIdx * 4;
-          const r = data[o], g = data[o + 1], b = data[o + 2], a = data[o + 3];
-          if (a < 20) return true;
-          const minC = Math.min(r, g, b);
-          const maxC = Math.max(r, g, b);
-          return minC > 224 && (maxC - minC) < 30;
+      // 2x2（4コマ）シートの描画オブジェクトを作成（透過PNGはピクセル操作不要なのでローカル直開きでもGitHub Pagesでも100%動作＆超高速）
+      function makeSheetSpriteEntry(img, cols = HORSE_SHEET_COLS, rows = HORSE_SHEET_ROWS) {
+        return {
+          sheetImg: img,
+          cols,
+          rows,
+          isPopSheet: true
         };
-
-        const enqueueIfBg = (x, y) => {
-          const p = y * w + x;
-          if (!visited[p] && isBgWhite(p)) {
-            visited[p] = 1;
-            queue[tail++] = p;
-          }
-        };
-
-        for (let x = 0; x < w; x++) {
-          enqueueIfBg(x, 0);
-          enqueueIfBg(x, h - 1);
-        }
-        for (let y = 0; y < h; y++) {
-          enqueueIfBg(0, y);
-          enqueueIfBg(w - 1, y);
-        }
-
-        while (head < tail) {
-          const p = queue[head++];
-          data[p * 4 + 3] = 0;
-          const x = p % w;
-          const y = (p - x) / w;
-          if (x > 0) enqueueIfBg(x - 1, y);
-          if (x < w - 1) enqueueIfBg(x + 1, y);
-          if (y > 0) enqueueIfBg(x, y - 1);
-          if (y < h - 1) enqueueIfBg(x, y + 1);
-        }
-
-        // 輪郭エッジの白フリンジを軽くフェザー処理
-        for (let y = 1; y < h - 1; y++) {
-          for (let x = 1; x < w - 1; x++) {
-            const p = y * w + x;
-            if (visited[p]) continue;
-            const o = p * 4;
-            const minC = Math.min(data[o], data[o + 1], data[o + 2]);
-            if (minC > 208 && (visited[p - 1] || visited[p + 1] || visited[p - w] || visited[p + w])) {
-              data[o + 3] = Math.min(data[o + 3], 110);
-            }
-          }
-        }
-
-        octx.putImageData(imgData, 0, 0);
-        return canvas;
       }
 
-      // 1コマのCanvasに対して、緑の勝負服＆ヘルメット→指定枠色＋馬体毛色をパレットスワップ
-      function recolorHorseFrameCanvas(srcCanvas, paletteTarget) {
-        const w = srcCanvas.width;
-        const h = srcCanvas.height;
-        const out = document.createElement('canvas');
-        out.width = w;
-        out.height = h;
-        const octx = out.getContext('2d', { willReadFrequently: true });
-        octx.drawImage(srcCanvas, 0, 0);
-
-        const imgData = octx.getImageData(0, 0, w, h);
-        const d = imgData.data;
-        const silk = paletteTarget.silk;
-        const coat = paletteTarget.coat;
-
-        for (let y = 0; y < h; y++) {
-          const yn = y / h;
-          for (let x = 0; x < w; x++) {
-            const o = (y * w + x) * 4;
-            if (d[o + 3] < 24) continue;
-
-            const r = d[o], g = d[o + 1], b = d[o + 2];
-            const [hue, sat, lum] = rgbToHsl(r, g, b);
-
-            // 1. 騎手の勝負服＆ヘルメット（鮮やかな緑系：hue 72°〜168°, sat > 0.20, lum 0.14〜0.88）を8枠カラーへ変換
-            if (hue >= 72 && hue <= 168 && sat > 0.20 && lum > 0.14 && lum < 0.88) {
-              let nr = r, ng = g, nb = b;
-              if (silk.mode === 'white') {
-                const nl = Math.min(0.97, 0.56 + lum * 0.44);
-                [nr, ng, nb] = hslToRgb(210, 0.05, nl);
-              } else if (silk.mode === 'black') {
-                const nl = Math.max(0.08, lum * 0.34);
-                [nr, ng, nb] = hslToRgb(220, 0.08, nl);
-              } else {
-                const nl = Math.max(0.10, Math.min(0.90, lum * (silk.lMul || 1)));
-                const ns = Math.min(1, sat * 0.45 + silk.s * 0.55);
-                [nr, ng, nb] = hslToRgb(silk.h, ns, nl);
-              }
-              d[o] = nr; d[o + 1] = ng; d[o + 2] = nb;
-              continue;
-            }
-
-            // 2. 馬体の毛色バリエーション（茶〜オレンジ系で、騎手の顔エリアを除外して安全に変換）
-            const xn = x / w;
-            const inJockeyFace = (yn < 0.44 && xn > 0.42 && xn < 0.68);
-            if (!inJockeyFace && coat && hue >= 10 && hue <= 48 && sat > 0.22 && lum > 0.16 && lum < 0.78) {
-              const nh = hue + (coat.hShift || 0);
-              const ns = Math.max(0, Math.min(1, sat * (coat.sMul || 1)));
-              const nl = Math.max(0.10, Math.min(0.92, lum * (coat.lMul || 1)));
-              const [nr, ng, nb] = hslToRgb(nh, ns, nl);
-              d[o] = nr; d[o + 1] = ng; d[o + 2] = nb;
-            }
-          }
-        }
-
-        octx.putImageData(imgData, 0, 0);
-        return out;
-      }
-
-      // スプライトシート（4列×2段＝8コマ）を分割・自動透過・位置正規化し、8枠カラー×8コマを一括生成
-      function buildSheetVariantsFromImage(img) {
-        try {
-          const cellW = img.naturalWidth / HORSE_SHEET_COLS;
-          const cellH = img.naturalHeight / HORSE_SHEET_ROWS;
-          const outW = 280;
-          const outH = 186;
-
-          // まず8コマそれぞれを切り出して背景透過＆バウンディングボックス計測
-          const rawFrames = [];
-          for (let row = 0; row < HORSE_SHEET_ROWS; row++) {
-            for (let col = 0; col < HORSE_SHEET_COLS; col++) {
-              const c = document.createElement('canvas');
-              c.width = outW;
-              c.height = outH;
-              const cx = c.getContext('2d', { willReadFrequently: true });
-              // 外周を控えめにクロップして耳・蹄・鞭の先端切れを防ぎつつ隣コマのにじみを防止
-              const padX = cellW * 0.01;
-              const padY = cellH * 0.015;
-              cx.drawImage(
-                img,
-                col * cellW + padX, row * cellH + padY,
-                cellW - padX * 2, cellH - padY * 2,
-                0, 0, outW, outH
-              );
-              removeWhiteBackgroundFromCanvas(c);
-
-              // 非透明ピクセルのバウンディングボックスを算出して全コマの位置・サイズを揃える
-              const id = cx.getImageData(0, 0, outW, outH).data;
-              let minX = outW, maxX = 0, minY = outH, maxY = 0;
-              for (let y = 0; y < outH; y++) {
-                for (let x = 0; x < outW; x++) {
-                  if (id[(y * outW + x) * 4 + 3] > 30) {
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
-                  }
-                }
-              }
-
-              const norm = document.createElement('canvas');
-              norm.width = outW;
-              norm.height = outH;
-              const nctx = norm.getContext('2d', { willReadFrequently: true });
-              if (maxX > minX && maxY > minY) {
-                const bw = maxX - minX + 1;
-                const bh = maxY - minY + 1;
-                const targetW = outW * 0.88;
-                const targetH = outH * 0.88;
-                const fitScale = Math.min(targetW / bw, targetH / bh);
-                const dw = bw * fitScale;
-                const dh = bh * fitScale;
-                // 水平中央・足元（下端）を揃えて配置することでコマ間のガタつきを完全防止
-                const dx = (outW - dw) / 2;
-                const dy = outH * 0.94 - dh;
-                nctx.drawImage(c, minX, minY, bw, bh, dx, dy, dw, dh);
-              } else {
-                nctx.drawImage(c, 0, 0);
-              }
-              rawFrames.push(norm);
-            }
-          }
-
-          // 8枠分のパレットスワップ済み8コマセットを生成してキャッシュ
-          for (let wakuIdx = 0; wakuIdx < 8; wakuIdx++) {
-            const target = WAKU_PALETTE_TARGETS[wakuIdx];
-            const recoloredFrames = rawFrames.map(fr => recolorHorseFrameCanvas(fr, target));
-            horseSprites.sheetVariants[wakuIdx] = {
-              full: recoloredFrames[2] || recoloredFrames[0],
-              frames: recoloredFrames,
-              isPopSheet: true
-            };
-          }
-        } catch (e) {
-          // file://直開き時のCORS制限時は、シート画像をそのまま切り抜き描画モードで登録
-          horseSprites.sheetVariants.fill({
-            full: img,
-            sheetImg: img,
-            cols: HORSE_SHEET_COLS,
-            rows: HORSE_SHEET_ROWS,
-            isPopSheet: true
-          });
-        }
-      }
-
-      // 単体画像用の白背景自動透過
-      function processHorseFrame(img) {
-        try {
-          const maxW = 640;
-          const scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
-          const w = Math.max(1, Math.round(img.naturalWidth * scale));
-          const h = Math.max(1, Math.round(img.naturalHeight * scale));
-          const off = document.createElement('canvas');
-          off.width = w;
-          off.height = h;
-          const octx = off.getContext('2d', { willReadFrequently: true });
-          octx.drawImage(img, 0, 0, w, h);
-          return removeWhiteBackgroundFromCanvas(off);
-        } catch (e) {
-          return img;
-        }
-      }
-
-      // 馬スプライトのスムーズなアニメーション描画（8コマスプライトシート優先 → 3コマ/2コマ単体画像）
+      // 馬スプライトの4コマアニメーション描画（2列×2段グリッドを直接切り抜き描画）
       function drawAnimatedHorseSprite(targetCtx, spriteObj, drawW, drawH, cycle, anchorX = 0.52, anchorY = 0.62) {
+        if (!spriteObj || !spriteObj.sheetImg) return;
+        const img = spriteObj.sheetImg;
+        if (!img.complete || img.naturalWidth <= 0) return;
+
+        const cols = spriteObj.cols || 2;
+        const rows = spriteObj.rows || 2;
+        const total = cols * rows;
+        const norm = ((cycle / (Math.PI * 2)) % 1 + 1) % 1;
+        const idx = Math.floor(norm * total) % total;
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+
+        const cw = img.naturalWidth / cols;
+        const ch = img.naturalHeight / rows;
+        // 外周をわずかに内側クロップして隣コマのにじみを防止
+        const padX = cw * 0.008;
+        const padY = ch * 0.01;
+        const sx = col * cw + padX;
+        const sy = row * ch + padY;
+        const sw = cw - padX * 2;
+        const sh = ch - padY * 2;
+
         const left = -drawW * anchorX;
         const top = -drawH * anchorY;
-        if (!spriteObj) return;
-
-        // 1. 8コマ配列（パレットスワップ＆位置正規化済み）
-        if (Array.isArray(spriteObj.frames) && spriteObj.frames.length > 0) {
-          const norm = ((cycle / (Math.PI * 2)) % 1 + 1) % 1;
-          const frameIdx = Math.floor(norm * spriteObj.frames.length) % spriteObj.frames.length;
-          targetCtx.drawImage(spriteObj.frames[frameIdx], left, top, drawW, drawH);
-          return;
-        }
-
-        // 2. CORS制限下フォールバック（シート画像を直接グリッド切り抜き）
-        if (spriteObj.sheetImg) {
-          const total = spriteObj.cols * spriteObj.rows;
-          const norm = ((cycle / (Math.PI * 2)) % 1 + 1) % 1;
-          const idx = Math.floor(norm * total) % total;
-          const col = idx % spriteObj.cols;
-          const row = Math.floor(idx / spriteObj.cols);
-          const cw = spriteObj.sheetImg.naturalWidth / spriteObj.cols;
-          const ch = spriteObj.sheetImg.naturalHeight / spriteObj.rows;
-          targetCtx.drawImage(spriteObj.sheetImg, col * cw, row * ch, cw, ch, left, top, drawW, drawH);
-          return;
-        }
-
-        // 3. 既存の単体画像（最大3コマ）
-        const frames = [spriteObj.full];
-        if (spriteObj.frameB) frames.push(spriteObj.frameB);
-        if (spriteObj.frameC) frames.push(spriteObj.frameC);
-        const norm = ((cycle / (Math.PI * 2)) % 1 + 1) % 1;
-        const frameIdx = Math.floor(norm * frames.length) % frames.length;
-        const img = frames[frameIdx] || spriteObj.full || spriteObj;
-        targetCtx.drawImage(img, left, top, drawW, drawH);
+        targetCtx.drawImage(img, sx, sy, sw, sh, left, top, drawW, drawH);
       }
 
-      function updateSheetStatusUI(loadedSource, isCorsFallback = false) {
+      // 1着確定画面用の1コマ静止画描画（左下＝3コマ目の全力ダイブ＆鞭打ちポーズを表示）
+      function drawWinnerHorseFrame(targetCtx, spriteObj, canvasW, canvasH) {
+        if (!spriteObj || !spriteObj.sheetImg) return false;
+        const img = spriteObj.sheetImg;
+        if (!img.complete || img.naturalWidth <= 0) return false;
+
+        const cols = spriteObj.cols || 2;
+        const rows = spriteObj.rows || 2;
+        const cw = img.naturalWidth / cols;
+        const ch = img.naturalHeight / rows;
+        const padX = cw * 0.008;
+        const padY = ch * 0.01;
+        // 左下（col=0, row=1）の全力スプリントポーズを切り抜き
+        const sx = padX;
+        const sy = (rows > 1 ? ch : 0) + padY;
+        const sw = cw - padX * 2;
+        const sh = ch - padY * 2;
+
+        targetCtx.clearRect(0, 0, canvasW, canvasH);
+        targetCtx.drawImage(img, sx, sy, sw, sh, 0, 0, canvasW, canvasH);
+        return true;
+      }
+
+      function updateSheetStatusUI() {
         if (!btnLoadSheet) return;
-        if (loadedSource) {
-          btnLoadSheet.textContent = isCorsFallback ? '🖼️ 馬シート: 読込済(簡易)' : '✅ 馬シート: 読込済';
-          btnLoadSheet.title = isCorsFallback
-            ? `読込元: ${loadedSource}（ローカル直開きのため色替え制限中。クリックしてファイルを選び直すと色替え＆透過が有効になります）`
-            : `読込元: ${loadedSource}（4コマ＋8枠カラー自動生成済／クリックで別画像へ差し替え可能）`;
+        const wakuLoaded = horseSprites.wakuSheets.filter(Boolean).length;
+        const jokeLoaded = horseSprites.jokeSheets.filter(Boolean).length;
+        if (wakuLoaded > 0 || jokeLoaded > 0) {
+          const jokeText = jokeLoaded > 0 ? ' +🐄ネタ' : '';
+          btnLoadSheet.textContent = `✅ 馬シート: ${wakuLoaded}/8枠${jokeText}`;
+          btnLoadSheet.title = `8枠シート ${wakuLoaded}/8 読込済・ネタ枠 ${jokeLoaded}/1 読込済（クリックでローカルから複数選択・差し替え可能）`;
+        } else if (horseSprites.legacySheet) {
+          btnLoadSheet.textContent = '✅ 馬シート: 共通読込済';
+          btnLoadSheet.title = '共通シート（horse_sheet.png）を読込済。horse_sheet_1.png〜8.png を配置すると全8枠キャラ別になります';
         } else {
           btnLoadSheet.textContent = '📂 馬シート画像を選択';
-          btnLoadSheet.title = 'assets/horse_sheet.jpeg(.png/.jpg) が見つかりませんでした。クリックして手元の画像を選択できます';
+          btnLoadSheet.title = 'assets/horse_sheet_1.png〜8.png / horse_sheet_joke_1.png が未配置です。クリックして複数選択でテストできます';
         }
       }
 
-      function loadHorseSheet(idx = 0) {
-        if (idx >= HORSE_SHEET_CANDIDATES.length) {
-          updateSheetStatusUI(null);
+      function loadImageCandidates(candidates, onSuccess, onAllFailed, idx = 0) {
+        if (idx >= candidates.length) {
+          if (onAllFailed) onAllFailed();
           return;
         }
-        const srcPath = HORSE_SHEET_CANDIDATES[idx];
         const img = new Image();
         img.onload = () => {
           if (img.naturalWidth > 0) {
-            buildSheetVariantsFromImage(img);
-            const first = horseSprites.sheetVariants[0];
-            const isCorsFallback = !!(first && first.sheetImg && !first.frames);
-            updateSheetStatusUI(srcPath, isCorsFallback);
+            onSuccess(img, candidates[idx]);
           } else {
-            loadHorseSheet(idx + 1);
+            loadImageCandidates(candidates, onSuccess, onAllFailed, idx + 1);
           }
         };
-        img.onerror = () => loadHorseSheet(idx + 1);
-        img.src = srcPath;
+        img.onerror = () => loadImageCandidates(candidates, onSuccess, onAllFailed, idx + 1);
+        img.src = candidates[idx];
       }
 
-      function loadHorseSpec(spec, targetArr, idx) {
-        const imgA = new Image();
-        imgA.onload = () => {
-          if (imgA.naturalWidth <= 0) return;
-          const entry = {
-            full: processHorseFrame(imgA),
-            frameB: null,
-            frameC: null
-          };
-          targetArr[idx] = entry;
-
-          if (spec.b) {
-            const imgB = new Image();
-            imgB.onload = () => {
-              if (imgB.naturalWidth > 0) entry.frameB = processHorseFrame(imgB);
-            };
-            imgB.onerror = () => { entry.frameB = null; };
-            imgB.src = spec.b;
-          }
-          if (spec.c) {
-            const imgC = new Image();
-            imgC.onload = () => {
-              if (imgC.naturalWidth > 0) entry.frameC = processHorseFrame(imgC);
-            };
-            imgC.onerror = () => { entry.frameC = null; };
-            imgC.src = spec.c;
-          }
-        };
-        imgA.onerror = () => { targetArr[idx] = null; };
-        imgA.src = spec.a;
+      function buildCandidatesForBase(baseName) {
+        const list = [];
+        SHEET_EXTS.forEach(ext => list.push(`./assets/${baseName}${ext}`));
+        SHEET_EXTS.forEach(ext => list.push(`./${baseName}${ext}`));
+        return list;
       }
 
       function preloadHorseSprites() {
-        loadHorseSheet(0);
-        NORMAL_HORSE_SPECS.forEach((spec, idx) => loadHorseSpec(spec, horseSprites.normal, idx));
-        JOKE_HORSE_SPECS.forEach((spec, idx) => loadHorseSpec(spec, horseSprites.joke, idx));
+        // 1. 8枠個別シート（horse_sheet_1.png 〜 horse_sheet_8.png）を並列読み込み
+        WAKU_SHEET_BASES.forEach((base, idx) => {
+          loadImageCandidates(
+            buildCandidatesForBase(base),
+            (img) => {
+              horseSprites.wakuSheets[idx] = makeSheetSpriteEntry(img);
+              updateSheetStatusUI();
+            },
+            () => updateSheetStatusUI()
+          );
+        });
+
+        // 2. ネタ枠シート（サラリーマン×牛：horse_sheet_joke_1.png）を読み込み
+        JOKE_SHEET_BASES.forEach((base, idx) => {
+          loadImageCandidates(
+            buildCandidatesForBase(base),
+            (img) => {
+              horseSprites.jokeSheets[idx] = makeSheetSpriteEntry(img);
+              updateSheetStatusUI();
+            },
+            () => updateSheetStatusUI()
+          );
+        });
+
+        // 3. 予備の単体共通シート（horse_sheet.png）
+        loadImageCandidates(
+          LEGACY_SINGLE_SHEET_CANDIDATES,
+          (img) => {
+            horseSprites.legacySheet = makeSheetSpriteEntry(img);
+            updateSheetStatusUI();
+          },
+          () => updateSheetStatusUI()
+        );
       }
 
       function getNormalHorseSprite(num) {
         const wakuIdx = (num - 1) % 8;
-        // POP 8コマスプライトシートが読み込まれていれば最優先で使用（8枠カラー自動適用）
-        if (horseSprites.sheetVariants[wakuIdx]) return horseSprites.sheetVariants[wakuIdx];
-        if (horseSprites.normal[wakuIdx]) return horseSprites.normal[wakuIdx];
-        const loaded = horseSprites.normal.filter(Boolean);
-        if (loaded.length === 0) return null;
-        return loaded[(num - 1) % loaded.length];
+        // 該当枠の専用4コマシートがあれば最優先
+        if (horseSprites.wakuSheets[wakuIdx]) return horseSprites.wakuSheets[wakuIdx];
+        // 一部の枠だけ配置済みの場合は読み込み済みの枠シートから補完（デフォ図形馬に落ちるのを防止）
+        const loadedWaku = horseSprites.wakuSheets.filter(Boolean);
+        if (loadedWaku.length > 0) return loadedWaku[(num - 1) % loadedWaku.length];
+        // 単体共通シートがあれば使用
+        if (horseSprites.legacySheet) return horseSprites.legacySheet;
+        return null;
       }
 
       function assignRaceSprites(entrants) {
         const map = {};
-        const loadedJokes = horseSprites.joke
-          .map((sp, idx) => (sp ? { sp, idx } : null))
-          .filter(Boolean);
+        const loadedJokes = horseSprites.jokeSheets.filter(Boolean);
 
-        // ネタ馬リストをシャッフル（同じレース内でネタ馬が重複しないように）
-        for (let i = loadedJokes.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [loadedJokes[i], loadedJokes[j]] = [loadedJokes[j], loadedJokes[i]];
+        // ネタ枠（サラリーマン×牛）の登場確率（標準: 1レースで1頭まで約28%、多め: 約65%）
+        const jokeChance = state.jokeHorseMode === 'high' ? 0.65 : (state.jokeHorseMode === 'on' ? 0.28 : 0);
+        let jokeTargetNum = null;
+        if (loadedJokes.length > 0 && jokeChance > 0 && entrants.length > 0 && Math.random() < jokeChance) {
+          // 写真判定に出る可能性が高い馬も含めてランダムに1頭をサラリーマン×牛に選出
+          jokeTargetNum = entrants[Math.floor(Math.random() * entrants.length)];
         }
 
-        const jokeProb = state.jokeHorseMode === 'high' ? 0.42 : (state.jokeHorseMode === 'on' ? 0.18 : 0);
-        const maxJokes = state.jokeHorseMode === 'high'
-          ? Math.min(loadedJokes.length, Math.max(2, Math.ceil(entrants.length * 0.45)))
-          : Math.min(loadedJokes.length, 2);
-
-        let jokeUsed = 0;
-        const shuffledEntrants = [...entrants];
-        for (let i = shuffledEntrants.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [shuffledEntrants[i], shuffledEntrants[j]] = [shuffledEntrants[j], shuffledEntrants[i]];
-        }
-
-        shuffledEntrants.forEach(num => {
-          if (jokeProb > 0 && jokeUsed < maxJokes && Math.random() < jokeProb) {
-            map[num] = loadedJokes[jokeUsed++].sp;
+        entrants.forEach(num => {
+          if (jokeTargetNum !== null && num === jokeTargetNum) {
+            map[num] = loadedJokes[0];
           } else {
             map[num] = getNormalHorseSprite(num);
           }
@@ -5188,10 +4909,14 @@
         }));
 
         function drawDetailedHorse(ctx2, x, y, r, gallopT) {
+          // 読込完了タイミングのズレ対策：未取得ならその場で最新の読み込み済みシートを取得
+          if (!r.sprite) {
+            r.sprite = (currentRaceMeta.spriteMap && currentRaceMeta.spriteMap[r.num]) || getNormalHorseSprite(r.num);
+          }
           const cycle = (r.sprite && r.sprite.isPopSheet)
             ? (gallopT * 10.5 + r.phase)
             : (gallopT * 15 + r.phase);
-          // スプライト時は全体のグラグラ回転・上下跳ねを撤廃（脚の2コマ切替と首の突き出しでリアルに演出）
+          // スプライト時は全体のグラグラ回転・上下跳ねを撤廃（4コマの脚・首・鞭の動きだけで爽快に演出）
           const bodyBob = r.sprite ? 0 : (Math.sin(cycle) * 5.5);
           const bodyPitch = r.sprite ? 0 : (Math.cos(cycle) * 0.045);
           const neckReach = Math.sin(cycle - 0.5) * 7;
@@ -5678,16 +5403,7 @@
 
         // 優勝馬のイラスト表示（配置されていれば表示、未配置時は自動非表示）
         const winSprite = (currentRaceMeta.spriteMap && currentRaceMeta.spriteMap[num]) || getNormalHorseSprite(num);
-        if (winSprite) {
-          wCtx.clearRect(0, 0, winnerHorseCanvas.width, winnerHorseCanvas.height);
-          if (winSprite.sheetImg && !winSprite.frames) {
-            const cw = winSprite.sheetImg.naturalWidth / winSprite.cols;
-            const ch = winSprite.sheetImg.naturalHeight / winSprite.rows;
-            wCtx.drawImage(winSprite.sheetImg, 0, ch, cw, ch, 0, 0, winnerHorseCanvas.width, winnerHorseCanvas.height);
-          } else {
-            const winImg = winSprite.full || winSprite;
-            wCtx.drawImage(winImg, 0, 0, winnerHorseCanvas.width, winnerHorseCanvas.height);
-          }
+        if (winSprite && drawWinnerHorseFrame(wCtx, winSprite, winnerHorseCanvas.width, winnerHorseCanvas.height)) {
           winnerHorseSpriteWrap.classList.add('show');
         } else {
           winnerHorseSpriteWrap.classList.remove('show');
@@ -6360,30 +6076,41 @@
         qrModal.classList.remove('active');
       });
 
-      // ローカル馬シート手動選択（file://直開きでもDataURL経由でCORS制限を回避して白背景透過＆8枠色替えが完全動作）
+      // ローカル馬シート手動選択（複数枚まとめて選択可能・ファイル名から1〜8枠やjokeを自動振り分け）
       btnLoadSheet.addEventListener('click', () => {
         inputLocalSheet.click();
       });
 
       inputLocalSheet.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          const dataUrl = ev.target && ev.target.result;
-          if (!dataUrl) return;
-          const img = new Image();
-          img.onload = () => {
-            if (img.naturalWidth > 0) {
-              buildSheetVariantsFromImage(img);
-              const first = horseSprites.sheetVariants[0];
-              const isCorsFallback = !!(first && first.sheetImg && !first.frames);
-              updateSheetStatusUI(file.name, isCorsFallback);
-            }
+        const files = e.target.files ? Array.from(e.target.files) : [];
+        if (files.length === 0) return;
+
+        files.forEach(file => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const dataUrl = ev.target && ev.target.result;
+            if (!dataUrl) return;
+            const img = new Image();
+            img.onload = () => {
+              if (img.naturalWidth <= 0) return;
+              const entry = makeSheetSpriteEntry(img);
+              const lower = file.name.toLowerCase();
+              if (lower.includes('joke') || lower.includes('cow') || lower.includes('ushi')) {
+                horseSprites.jokeSheets[0] = entry;
+              } else {
+                const m = lower.match(/([1-8])(?=\.[^.]+$)/);
+                if (m) {
+                  horseSprites.wakuSheets[parseInt(m[1], 10) - 1] = entry;
+                } else {
+                  horseSprites.legacySheet = entry;
+                }
+              }
+              updateSheetStatusUI();
+            };
+            img.src = dataUrl;
           };
-          img.src = dataUrl;
-        };
-        reader.readAsDataURL(file);
+          reader.readAsDataURL(file);
+        });
         inputLocalSheet.value = '';
       });
 
