@@ -2036,6 +2036,8 @@
               <button id="btn-open-names" class="btn btn-outline btn-sm" type="button">🐎 馬名カスタマイズ</button>
               <button id="btn-open-audio" class="btn btn-outline btn-sm" type="button">🎵 ローカル音源</button>
               <button id="btn-open-qr" class="btn btn-outline btn-sm" type="button">📱 参加者カードQR</button>
+              <button id="btn-load-sheet" class="btn btn-outline btn-sm" type="button" title="assets/horse_sheet.jpeg等を自動読込。手動選択でローカル即テストも可能">🖼️ 馬シート: 確認中…</button>
+              <input id="input-local-sheet" type="file" accept="image/*" style="display:none;" />
             </div>
             <p class="kbd-hint"><span class="kbd-key">Space</span> / <span class="kbd-key">Enter</span> で進行可能</p>
           </div>
@@ -2626,6 +2628,8 @@
       const btnOpenNames = document.getElementById('btn-open-names');
       const btnOpenAudio = document.getElementById('btn-open-audio');
       const btnOpenQr = document.getElementById('btn-open-qr');
+      const btnLoadSheet = document.getElementById('btn-load-sheet');
+      const inputLocalSheet = document.getElementById('input-local-sheet');
       const btnSkipOpening = document.getElementById('btn-skip-opening');
       const btnToHistory = document.getElementById('btn-to-history');
       const btnNextRace = document.getElementById('btn-next-race');
@@ -2713,8 +2717,22 @@
       }
 
       // ===== 馬イラストスプライトエンジン（8コマスプライトシート＋8枠カラー＆毛色自動生成 ＋ 単体画像フォールバック） =====
-      const HORSE_SHEET_CANDIDATES = ['./assets/horse_sheet.png', './assets/horse_sheet.jpg'];
-      const HORSE_SHEET_COLS = 4;
+      const HORSE_SHEET_CANDIDATES = [
+        './assets/horse_sheet.png',
+        './assets/horse_sheet.jpg',
+        './assets/horse_sheet.jpeg',
+        './assets/horse_sheet.webp',
+        './assets/horse_sheet.PNG',
+        './assets/horse_sheet.JPG',
+        './assets/horse_sheet.JPEG',
+        './assets/horse_sheet.png.jpeg',
+        './assets/horse_sheet.png.jpg',
+        './assets/horse_sheet.jpg.jpeg',
+        './horse_sheet.png',
+        './horse_sheet.jpg',
+        './horse_sheet.jpeg'
+      ];
+      const HORSE_SHEET_COLS = 2;
       const HORSE_SHEET_ROWS = 2;
 
       const NORMAL_HORSE_SPECS = [
@@ -2913,7 +2931,7 @@
 
             // 2. 馬体の毛色バリエーション（茶〜オレンジ系で、騎手の顔エリアを除外して安全に変換）
             const xn = x / w;
-            const inJockeyFace = (yn < 0.36 && xn > 0.44 && xn < 0.67);
+            const inJockeyFace = (yn < 0.44 && xn > 0.42 && xn < 0.68);
             if (!inJockeyFace && coat && hue >= 10 && hue <= 48 && sat > 0.22 && lum > 0.16 && lum < 0.78) {
               const nh = hue + (coat.hShift || 0);
               const ns = Math.max(0, Math.min(1, sat * (coat.sMul || 1)));
@@ -2933,8 +2951,8 @@
         try {
           const cellW = img.naturalWidth / HORSE_SHEET_COLS;
           const cellH = img.naturalHeight / HORSE_SHEET_ROWS;
-          const outW = 360;
-          const outH = 240;
+          const outW = 280;
+          const outH = 186;
 
           // まず8コマそれぞれを切り出して背景透過＆バウンディングボックス計測
           const rawFrames = [];
@@ -2944,9 +2962,9 @@
               c.width = outW;
               c.height = outH;
               const cx = c.getContext('2d', { willReadFrequently: true });
-              // 外周1%を少し内側にクロップして隣コマのにじみを防止
-              const padX = cellW * 0.015;
-              const padY = cellH * 0.02;
+              // 外周を控えめにクロップして耳・蹄・鞭の先端切れを防ぎつつ隣コマのにじみを防止
+              const padX = cellW * 0.01;
+              const padY = cellH * 0.015;
               cx.drawImage(
                 img,
                 col * cellW + padX, row * cellH + padY,
@@ -3069,18 +3087,38 @@
         targetCtx.drawImage(img, left, top, drawW, drawH);
       }
 
+      function updateSheetStatusUI(loadedSource, isCorsFallback = false) {
+        if (!btnLoadSheet) return;
+        if (loadedSource) {
+          btnLoadSheet.textContent = isCorsFallback ? '🖼️ 馬シート: 読込済(簡易)' : '✅ 馬シート: 読込済';
+          btnLoadSheet.title = isCorsFallback
+            ? `読込元: ${loadedSource}（ローカル直開きのため色替え制限中。クリックしてファイルを選び直すと色替え＆透過が有効になります）`
+            : `読込元: ${loadedSource}（4コマ＋8枠カラー自動生成済／クリックで別画像へ差し替え可能）`;
+        } else {
+          btnLoadSheet.textContent = '📂 馬シート画像を選択';
+          btnLoadSheet.title = 'assets/horse_sheet.jpeg(.png/.jpg) が見つかりませんでした。クリックして手元の画像を選択できます';
+        }
+      }
+
       function loadHorseSheet(idx = 0) {
-        if (idx >= HORSE_SHEET_CANDIDATES.length) return;
+        if (idx >= HORSE_SHEET_CANDIDATES.length) {
+          updateSheetStatusUI(null);
+          return;
+        }
+        const srcPath = HORSE_SHEET_CANDIDATES[idx];
         const img = new Image();
         img.onload = () => {
           if (img.naturalWidth > 0) {
             buildSheetVariantsFromImage(img);
+            const first = horseSprites.sheetVariants[0];
+            const isCorsFallback = !!(first && first.sheetImg && !first.frames);
+            updateSheetStatusUI(srcPath, isCorsFallback);
           } else {
             loadHorseSheet(idx + 1);
           }
         };
         img.onerror = () => loadHorseSheet(idx + 1);
-        img.src = HORSE_SHEET_CANDIDATES[idx];
+        img.src = srcPath;
       }
 
       function loadHorseSpec(spec, targetArr, idx) {
@@ -4622,64 +4660,13 @@
             }))
           : [];
 
-        // 通常レース：POP 8コマスプライトシート配置時はヌルヌル疾走（全体揺れなし）、未配置時は元の可愛い図形描画
+        // 通常レースは元の可愛い図形描画の馬で統一（ゴール前の写真判定でPOP 4コマ馬へ切替）
         function drawHorse(x, y, horse, tSec, hasTurboAura) {
-          const usePopSheet = !!(horse.sprite && horse.sprite.isPopSheet);
           const gallop = Math.sin(tSec * 23 + horse.phase);
-          const bounceY = usePopSheet ? 0 : (gallop * 3.5);
+          const bounceY = gallop * 3.5;
 
           ctx.save();
           ctx.translate(x, y + bounceY);
-
-          if (usePopSheet) {
-            if (horse.isReach || hasTurboAura) {
-              const auraGrad = ctx.createLinearGradient(-68, 0, 34, 0);
-              auraGrad.addColorStop(0, 'rgba(250, 204, 21, 0)');
-              auraGrad.addColorStop(0.6, horse.isReach ? 'rgba(250, 204, 21, 0.56)' : 'rgba(250, 204, 21, 0.34)');
-              auraGrad.addColorStop(1, horse.isReach ? 'rgba(254, 240, 138, 0.86)' : 'rgba(250, 204, 21, 0.50)');
-              ctx.fillStyle = auraGrad;
-              ctx.beginPath();
-              ctx.ellipse(-10, -2, horse.isReach ? 48 : 38, horse.isReach ? 17 : 13, 0, 0, Math.PI * 2);
-              ctx.fill();
-            }
-
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
-            ctx.beginPath();
-            ctx.ellipse(0, 16, 22, 5, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            // 8コマを滑らかにループ再生（1秒に約2.2ストライド）
-            const cycle = tSec * 14 + horse.phase;
-            drawAnimatedHorseSprite(ctx, horse.sprite, 76, 51, cycle, 0.52, 0.66);
-
-            const badgeW = horse.num >= 100 ? 34 : 28;
-            const badgeH = 19;
-            const badgeX = -48;
-            const badgeY = -14;
-            drawRoundedRect(badgeX, badgeY, badgeW, badgeH, 5);
-            ctx.fillStyle = horse.waku.hex;
-            ctx.fill();
-            ctx.strokeStyle = horse.isReach ? '#fef08a' : '#f9e596';
-            ctx.lineWidth = horse.isReach ? 2.5 : 1.8;
-            ctx.stroke();
-
-            ctx.fillStyle = horse.waku.text;
-            ctx.font = 'bold 13px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(String(horse.num), badgeX + badgeW / 2, badgeY + badgeH / 2 + 1);
-
-            if (horse.isReach) {
-              ctx.fillStyle = '#f59e0b';
-              ctx.fillRect(badgeX - 4, badgeY - 13, 42, 12);
-              ctx.fillStyle = '#fff';
-              ctx.font = '900 9.5px sans-serif';
-              ctx.fillText('🔥リーチ', badgeX + 17, badgeY - 7);
-            }
-
-            ctx.restore();
-            return;
-          }
 
           if (horse.isReach || hasTurboAura) {
             const auraGrad = ctx.createLinearGradient(-82, 0, 32, 0);
@@ -5201,7 +5188,9 @@
         }));
 
         function drawDetailedHorse(ctx2, x, y, r, gallopT) {
-          const cycle = gallopT * 15 + r.phase;
+          const cycle = (r.sprite && r.sprite.isPopSheet)
+            ? (gallopT * 10.5 + r.phase)
+            : (gallopT * 15 + r.phase);
           // スプライト時は全体のグラグラ回転・上下跳ねを撤廃（脚の2コマ切替と首の突き出しでリアルに演出）
           const bodyBob = r.sprite ? 0 : (Math.sin(cycle) * 5.5);
           const bodyPitch = r.sprite ? 0 : (Math.cos(cycle) * 0.045);
@@ -5694,7 +5683,7 @@
           if (winSprite.sheetImg && !winSprite.frames) {
             const cw = winSprite.sheetImg.naturalWidth / winSprite.cols;
             const ch = winSprite.sheetImg.naturalHeight / winSprite.rows;
-            wCtx.drawImage(winSprite.sheetImg, cw * 2, 0, cw, ch, 0, 0, winnerHorseCanvas.width, winnerHorseCanvas.height);
+            wCtx.drawImage(winSprite.sheetImg, 0, ch, cw, ch, 0, 0, winnerHorseCanvas.width, winnerHorseCanvas.height);
           } else {
             const winImg = winSprite.full || winSprite;
             wCtx.drawImage(winImg, 0, 0, winnerHorseCanvas.width, winnerHorseCanvas.height);
@@ -6369,6 +6358,33 @@
 
       btnCloseQr.addEventListener('click', () => {
         qrModal.classList.remove('active');
+      });
+
+      // ローカル馬シート手動選択（file://直開きでもDataURL経由でCORS制限を回避して白背景透過＆8枠色替えが完全動作）
+      btnLoadSheet.addEventListener('click', () => {
+        inputLocalSheet.click();
+      });
+
+      inputLocalSheet.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target && ev.target.result;
+          if (!dataUrl) return;
+          const img = new Image();
+          img.onload = () => {
+            if (img.naturalWidth > 0) {
+              buildSheetVariantsFromImage(img);
+              const first = horseSprites.sheetVariants[0];
+              const isCorsFallback = !!(first && first.sheetImg && !first.frames);
+              updateSheetStatusUI(file.name, isCorsFallback);
+            }
+          };
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+        inputLocalSheet.value = '';
       });
 
       // リーチ馬登録
