@@ -1057,8 +1057,8 @@
 
     .winner-horse-sprite-wrap {
       display: none;
-      width: clamp(190px, 32vw, 280px);
-      aspect-ratio: 3 / 2;
+      width: clamp(175px, 26vw, 230px);
+      aspect-ratio: 1 / 1;
       margin-top: 2px;
       filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 14px rgba(212, 175, 55, 0.35));
       animation: winnerPop 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.2);
@@ -1798,6 +1798,20 @@
       margin-top: 6px;
     }
 
+    .mini-waku-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 5px;
+      border: 1.5px solid #9c7a1f;
+      font-size: 0.78rem;
+      font-weight: 900;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+
     /* ===== モーダル共通 ===== */
     .modal-backdrop {
       display: none;
@@ -2244,7 +2258,7 @@
               <div class="saddlecloth-sub">1st PLACE</div>
             </div>
             <div id="winner-horse-sprite-wrap" class="winner-horse-sprite-wrap">
-              <canvas id="winner-horse-canvas" width="360" height="240"></canvas>
+              <canvas id="winner-horse-canvas" width="320" height="320"></canvas>
             </div>
             <div id="winner-horse-name" class="winner-horse-name sans"></div>
           </div>
@@ -2912,41 +2926,35 @@
         return state.autoHorseNames[num] || '';
       }
 
-      // ===== 馬イラストスプライトエンジン（8枠個別4コマ透過シート＋ネタ枠4コマシート完全対応・CORS不要） =====
-      const HORSE_SHEET_COLS = 2;
+      // ===== 馬イラストスプライトエンジン（カオス競馬 4列×2段 8コマ透過WebP対応・左向き→右向き反転・CORS不要） =====
+      const HORSE_SHEET_COLS = 4;
       const HORSE_SHEET_ROWS = 2;
 
-      // 8枠それぞれの個性別4コマ透過PNGシート（assets/horse_sheet_1.png 〜 horse_sheet_8.png）
-      const WAKU_SHEET_BASES = [
-        'horse_sheet_1',
-        'horse_sheet_2',
-        'horse_sheet_3',
-        'horse_sheet_4',
-        'horse_sheet_5',
-        'horse_sheet_6',
-        'horse_sheet_7',
-        'horse_sheet_8'
-      ];
-      // ネタ枠4コマ透過PNGシート（最大8頭まで自動読込：assets/horse_sheet_joke_1.png 〜 8.png）
-      const JOKE_SHEET_BASES = [
-        'horse_sheet_joke_1',
-        'horse_sheet_joke_2',
-        'horse_sheet_joke_3',
-        'horse_sheet_joke_4',
-        'horse_sheet_joke_5',
-        'horse_sheet_joke_6',
-        'horse_sheet_joke_7',
-        'horse_sheet_joke_8'
-      ];
-      const SHEET_EXTS = ['.png', '.PNG', '.webp', '.jpg', '.jpeg'];
+      // 通常競走馬 8コマ透過シート（8枠 × 3毛色 ＝ 計24種）
+      // 配置先: assets/normal_25d/normal_{bay|darkbay|white}_waku_{1..8}_run_8f.webp
+      const NORMAL_COATS = ['bay', 'darkbay', 'white'];
 
-      // 予備フォールバック（単体共通シート horse_sheet.png のみ配置されている場合）
-      const LEGACY_SINGLE_SHEET_CANDIDATES = [
-        './assets/horse_sheet.png',
-        './assets/horse_sheet.webp',
-        './assets/horse_sheet.jpg',
-        './assets/horse_sheet.jpeg'
+      // ネタ枠・カオス枠 8コマ透過シート（通常カオス9種＋ハリボテ7種 ＝ 計16種）
+      // 配置先: assets/chaos_25d/{key}_run_8f.webp
+      const CHAOS_SHEET_KEYS = [
+        'joke_bipedal',
+        'joke_bosozoku',
+        'joke_limo',
+        'joke_ninja',
+        'joke_phantom',
+        'joke_pheromone',
+        'joke_pokemon',
+        'joke_tandem',
+        'joke_titan',
+        'haribote_bipedal',
+        'haribote_bosozoku',
+        'haribote_ninja',
+        'haribote_pheromone',
+        'haribote_pokemon',
+        'haribote_tandem',
+        'haribote_titan'
       ];
+      const SHEET_EXTS = ['.webp', '.png', '.WEBP', '.PNG'];
 
       // リアルゴール背景（昼・ナイター2枚体制：assets/goal_bg_day.jpg / goal_bg_night.jpg）
       const GOAL_BG_EXTS = ['.jpg', '.jpeg', '.png', '.webp', '.JPG', '.JPEG', '.PNG'];
@@ -2966,29 +2974,32 @@
       let localOpeningBgUrl = null;
 
       const horseSprites = {
-        wakuSheets: new Array(8).fill(null),      // 8枠個別4コマシート
-        jokeSheets: new Array(JOKE_SHEET_BASES.length).fill(null), // ネタ枠4コマシート（最大8頭）
-        legacySheet: null                         // 旧単体シートフォールバック
+        // wakuCoats[wakuIdx 0..7][coatIdx 0..2]
+        wakuCoats: Array.from({ length: 8 }, () => new Array(NORMAL_COATS.length).fill(null)),
+        // chaosSheets[0..15]
+        chaosSheets: new Array(CHAOS_SHEET_KEYS.length).fill(null)
       };
 
-      // 2x2（4コマ）シートの描画オブジェクトを作成（透過PNGはピクセル操作不要なのでローカル直開きでもGitHub Pagesでも100%動作＆超高速）
-      function makeSheetSpriteEntry(img, cols = HORSE_SHEET_COLS, rows = HORSE_SHEET_ROWS) {
+      // 4×2（8コマ）透過シートの描画オブジェクトを作成（ピクセル操作不要なのでfile://ローカル直開きでもGitHub Pagesでも100%動作＆超高速）
+      function makeSheetSpriteEntry(img, opts = {}) {
         return {
           sheetImg: img,
-          cols,
-          rows,
-          isPopSheet: true
+          cols: opts.cols || HORSE_SHEET_COLS,
+          rows: opts.rows || HORSE_SHEET_ROWS,
+          flipX: opts.flipX !== undefined ? opts.flipX : true, // カオス競馬素材は左向き統一のため右向きへ水平反転
+          isJoke: !!opts.isJoke,
+          is8fSheet: true
         };
       }
 
-      // 馬スプライトの4コマアニメーション描画（2列×2段グリッドを直接切り抜き描画）
-      function drawAnimatedHorseSprite(targetCtx, spriteObj, drawW, drawH, cycle, anchorX = 0.52, anchorY = 0.62) {
+      // 馬スプライトの8コマアニメーション描画（4列×2段グリッド・アスペクト比維持＆右向き水平反転）
+      function drawAnimatedHorseSprite(targetCtx, spriteObj, drawH, cycle, anchorX = 0.46, anchorY = 0.72) {
         if (!spriteObj || !spriteObj.sheetImg) return;
         const img = spriteObj.sheetImg;
         if (!img.complete || img.naturalWidth <= 0) return;
 
-        const cols = spriteObj.cols || 2;
-        const rows = spriteObj.rows || 2;
+        const cols = spriteObj.cols || HORSE_SHEET_COLS;
+        const rows = spriteObj.rows || HORSE_SHEET_ROWS;
         const total = cols * rows;
         const norm = ((cycle / (Math.PI * 2)) % 1 + 1) % 1;
         const idx = Math.floor(norm * total) % total;
@@ -2997,39 +3008,73 @@
 
         const cw = img.naturalWidth / cols;
         const ch = img.naturalHeight / rows;
-        // 外周をわずかに内側クロップして隣コマのにじみを防止
-        const padX = cw * 0.008;
-        const padY = ch * 0.01;
+        // 外周をごくわずかに内側クロップして隣コマのにじみを防止
+        const padX = cw * 0.006;
+        const padY = ch * 0.008;
         const sx = col * cw + padX;
         const sy = row * ch + padY;
         const sw = cw - padX * 2;
         const sh = ch - padY * 2;
 
-        const left = -drawW * anchorX;
+        const drawW = drawH * (sw / sh);
         const top = -drawH * anchorY;
-        targetCtx.drawImage(img, sx, sy, sw, sh, left, top, drawW, drawH);
+
+        targetCtx.save();
+        if (spriteObj.flipX) {
+          targetCtx.scale(-1, 1);
+          const flippedLeft = -drawW * (1 - anchorX);
+          targetCtx.drawImage(img, sx, sy, sw, sh, flippedLeft, top, drawW, drawH);
+        } else {
+          const left = -drawW * anchorX;
+          targetCtx.drawImage(img, sx, sy, sw, sh, left, top, drawW, drawH);
+        }
+        targetCtx.restore();
       }
 
-      // 1着確定画面用の1コマ静止画描画（左下＝3コマ目の全力ダイブ＆鞭打ちポーズを表示）
+      // 1着確定画面用の1コマ静止画描画（下段左から2番目＝疾走ピークポーズをアスペクト比維持＆右向き反転で描画）
       function drawWinnerHorseFrame(targetCtx, spriteObj, canvasW, canvasH) {
         if (!spriteObj || !spriteObj.sheetImg) return false;
         const img = spriteObj.sheetImg;
         if (!img.complete || img.naturalWidth <= 0) return false;
 
-        const cols = spriteObj.cols || 2;
-        const rows = spriteObj.rows || 2;
+        const cols = spriteObj.cols || HORSE_SHEET_COLS;
+        const rows = spriteObj.rows || HORSE_SHEET_ROWS;
         const cw = img.naturalWidth / cols;
         const ch = img.naturalHeight / rows;
-        const padX = cw * 0.008;
-        const padY = ch * 0.01;
-        // 左下（col=0, row=1）の全力スプリントポーズを切り抜き
-        const sx = padX;
-        const sy = (rows > 1 ? ch : 0) + padY;
+        const padX = cw * 0.006;
+        const padY = ch * 0.008;
+        // 4×2 の下段2コマ目（col=1, row=1：躍動感のある疾走ポーズ）を切り抜き
+        const targetCol = cols >= 2 ? 1 : 0;
+        const targetRow = rows >= 2 ? 1 : 0;
+        const sx = targetCol * cw + padX;
+        const sy = targetRow * ch + padY;
         const sw = cw - padX * 2;
         const sh = ch - padY * 2;
 
+        // キャンバス内にアスペクト比を保ったまま最大フィット（contain）
+        const cellAspect = sw / sh;
+        const canvasAspect = canvasW / canvasH;
+        let dw, dh;
+        if (cellAspect > canvasAspect) {
+          dw = canvasW;
+          dh = canvasW / cellAspect;
+        } else {
+          dh = canvasH;
+          dw = canvasH * cellAspect;
+        }
+        const dx = (canvasW - dw) / 2;
+        const dy = (canvasH - dh) / 2;
+
         targetCtx.clearRect(0, 0, canvasW, canvasH);
-        targetCtx.drawImage(img, sx, sy, sw, sh, 0, 0, canvasW, canvasH);
+        targetCtx.save();
+        if (spriteObj.flipX) {
+          targetCtx.translate(canvasW, 0);
+          targetCtx.scale(-1, 1);
+          targetCtx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+        } else {
+          targetCtx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+        }
+        targetCtx.restore();
         return true;
       }
 
@@ -3062,46 +3107,42 @@
         img.src = candidates[idx];
       }
 
-      function buildCandidatesForBase(baseName) {
+      function buildCandidatesInSubdir(subdir, baseName) {
         const list = [];
+        SHEET_EXTS.forEach(ext => list.push(`./assets/${subdir}/${baseName}${ext}`));
         SHEET_EXTS.forEach(ext => list.push(`./assets/${baseName}${ext}`));
-        SHEET_EXTS.forEach(ext => list.push(`./${baseName}${ext}`));
         return list;
       }
 
       function preloadHorseSprites() {
-        // 1. 8枠個別シート（horse_sheet_1.png 〜 horse_sheet_8.png）を並列読み込み
-        WAKU_SHEET_BASES.forEach((base, idx) => {
+        // 1. 通常8枠 × 3毛色（bay / darkbay / white）＝計24枚の8コマ透過シートを並列読み込み
+        for (let wakuIdx = 0; wakuIdx < 8; wakuIdx++) {
+          const wakuNum = wakuIdx + 1;
+          NORMAL_COATS.forEach((coat, coatIdx) => {
+            const baseName = `normal_${coat}_waku_${wakuNum}_run_8f`;
+            loadImageCandidates(
+              buildCandidatesInSubdir('normal_25d', baseName),
+              (img) => {
+                horseSprites.wakuCoats[wakuIdx][coatIdx] = makeSheetSpriteEntry(img, { isJoke: false, flipX: true });
+              },
+              null
+            );
+          });
+        }
+
+        // 2. カオス・ハリボテ全16種の8コマ透過シートを並列読み込み
+        CHAOS_SHEET_KEYS.forEach((key, idx) => {
+          const baseName = `${key}_run_8f`;
           loadImageCandidates(
-            buildCandidatesForBase(base),
+            buildCandidatesInSubdir('chaos_25d', baseName),
             (img) => {
-              horseSprites.wakuSheets[idx] = makeSheetSpriteEntry(img);
+              horseSprites.chaosSheets[idx] = makeSheetSpriteEntry(img, { isJoke: true, flipX: true });
             },
             null
           );
         });
 
-        // 2. ネタ枠シート（horse_sheet_joke_1.png 〜 8.png）を読み込み
-        JOKE_SHEET_BASES.forEach((base, idx) => {
-          loadImageCandidates(
-            buildCandidatesForBase(base),
-            (img) => {
-              horseSprites.jokeSheets[idx] = makeSheetSpriteEntry(img);
-            },
-            null
-          );
-        });
-
-        // 3. 予備の単体共通シート（horse_sheet.png）
-        loadImageCandidates(
-          LEGACY_SINGLE_SHEET_CANDIDATES,
-          (img) => {
-            horseSprites.legacySheet = makeSheetSpriteEntry(img);
-          },
-          null
-        );
-
-        // 4. リアルゴール背景（昼：goal_bg_day / ナイター：goal_bg_night）
+        // 3. リアルゴール背景（昼：goal_bg_day / ナイター：goal_bg_night）
         const buildBgCandidates = (base) => {
           const arr = [];
           GOAL_BG_EXTS.forEach(ext => arr.push(`./assets/${base}${ext}`));
@@ -3128,21 +3169,25 @@
 
       function getNormalHorseSprite(num) {
         const wakuIdx = (num - 1) % 8;
-        // 該当枠の専用4コマシートがあれば最優先
-        if (horseSprites.wakuSheets[wakuIdx]) return horseSprites.wakuSheets[wakuIdx];
-        // 一部の枠だけ配置済みの場合は読み込み済みの枠シートから補完（デフォ図形馬に落ちるのを防止）
-        const loadedWaku = horseSprites.wakuSheets.filter(Boolean);
-        if (loadedWaku.length > 0) return loadedWaku[(num - 1) % loadedWaku.length];
-        // 単体共通シートがあれば使用
-        if (horseSprites.legacySheet) return horseSprites.legacySheet;
+        const coatIdx = Math.floor((num - 1) / 8) % NORMAL_COATS.length;
+        const wakuPool = horseSprites.wakuCoats[wakuIdx];
+
+        // 1. 該当枠×該当毛色（馬番に応じた鹿毛・黒鹿毛・白毛）
+        if (wakuPool[coatIdx]) return wakuPool[coatIdx];
+        // 2. 同枠の他毛色があれば補完
+        const sameWakuLoaded = wakuPool.filter(Boolean);
+        if (sameWakuLoaded.length > 0) return sameWakuLoaded[(num - 1) % sameWakuLoaded.length];
+        // 3. 読み込み済みの通常馬全体から補完（デフォ図形馬へのフォールバックを最小化）
+        const allLoaded = horseSprites.wakuCoats.flat().filter(Boolean);
+        if (allLoaded.length > 0) return allLoaded[(num - 1) % allLoaded.length];
         return null;
       }
 
       function assignRaceSprites(entrants, contenders = []) {
         const map = {};
-        const loadedJokes = horseSprites.jokeSheets.filter(Boolean);
+        const loadedJokes = horseSprites.chaosSheets.filter(Boolean);
 
-        // まずは全馬に通常の8枠スプライトを割り当て
+        // まずは全馬に通常の8枠×3毛色スプライトを割り当て
         entrants.forEach(num => {
           map[num] = getNormalHorseSprite(num);
         });
@@ -3152,7 +3197,7 @@
           return;
         }
 
-        // 登録済みのネタ馬（最大8頭）をシャッフルして被りなく使えるようにする
+        // 登録済みのカオス・ハリボテ全16種をシャッフルして重複なしで使えるようにする
         const shuffledJokes = [...loadedJokes];
         for (let i = shuffledJokes.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
@@ -3160,36 +3205,30 @@
         }
 
         const isChaos = state.chaosMode || state.jokeHorseMode === 'chaos';
+        const targetPool = contenders.length > 0 ? [...contenders] : [...entrants];
+        for (let i = targetPool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [targetPool[i], targetPool[j]] = [targetPool[j], targetPool[i]];
+        }
 
         if (isChaos) {
-          // カオスモード：写真判定メンバー（contenders）に必ずネタ馬を割り当て（複数登録時は可能な限り別々のネタ馬を投入）
-          const targetPool = contenders.length > 0 ? [...contenders] : [...entrants];
-          for (let i = targetPool.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [targetPool[i], targetPool[j]] = [targetPool[j], targetPool[i]];
-          }
+          // カオスモード：写真判定メンバー全員に必ずカオス/ハリボテ馬を被りなく割り当て
           const assignCount = Math.min(targetPool.length, shuffledJokes.length);
           for (let i = 0; i < assignCount; i++) {
             map[targetPool[i]] = shuffledJokes[i];
           }
         } else if (state.jokeHorseMode === 'high') {
-          // 多めモード：約65%の確率で1〜2頭にネタ馬を割り当て（写真判定メンバーを優先）
+          // 多めモード：約65%の確率で写真判定メンバーの1〜2頭にカオス/ハリボテ馬を割り当て
           if (Math.random() < 0.65) {
-            const targetPool = contenders.length > 0 ? [...contenders] : [...entrants];
-            for (let i = targetPool.length - 1; i > 0; i--) {
-              const j = Math.floor(Math.random() * (i + 1));
-              [targetPool[i], targetPool[j]] = [targetPool[j], targetPool[i]];
-            }
             const desired = Math.min(targetPool.length, shuffledJokes.length, Math.random() < 0.45 ? 2 : 1);
             for (let i = 0; i < desired; i++) {
               map[targetPool[i]] = shuffledJokes[i];
             }
           }
         } else if (state.jokeHorseMode === 'on') {
-          // 標準モード：約28%の確率で1頭にランダムなネタ馬（1〜8頭から選出）を割り当て
-          if (Math.random() < 0.28) {
-            const targetNum = entrants[Math.floor(Math.random() * entrants.length)];
-            map[targetNum] = shuffledJokes[0];
+          // 標準モード：約28%の確率で写真判定メンバーの1頭にランダムなカオス/ハリボテ馬を割り当て
+          if (Math.random() < 0.28 && targetPool.length > 0) {
+            map[targetPool[0]] = shuffledJokes[0];
           }
         }
 
@@ -4620,7 +4659,7 @@
         const laneSpacing = count > 1 ? Math.min(38, 300 / (count - 1)) : 0;
         const startY = 335 - ((count - 1) * laneSpacing) / 2;
 
-        // レースごとの馬イラスト（通常8枠＋ネタ馬最大8頭）を割り当て
+        // レースごとの馬イラスト（通常8枠×3毛色＋カオス/ハリボテ全16種）を割り当て
         assignRaceSprites(entrants, currentContenders);
 
         const horses = entrants.map((num, idx) => {
@@ -4670,7 +4709,7 @@
           }))
           : [];
 
-        // 通常レース：太め輪郭線＆枠色メンコ・勝負服のゆるかわイラスト調馬（ゴール前の写真判定でPOP 4コマ馬へ切替）
+        // 通常レース：太め輪郭線＆枠色メンコ・勝負服のゆるかわイラスト調馬（ゴール前の写真判定で8コマ透過スプライトへ切替）
         function drawHorse(x, y, horse, tSec, hasTurboAura) {
           const cycle = tSec * 21 + horse.phase;
           const gallop = Math.sin(cycle);
@@ -5487,10 +5526,10 @@
           if (!r.sprite) {
             r.sprite = (currentRaceMeta.spriteMap && currentRaceMeta.spriteMap[r.num]) || getNormalHorseSprite(r.num);
           }
-          const cycle = (r.sprite && r.sprite.isPopSheet)
-            ? (gallopT * 10.5 + r.phase)
+          const cycle = (r.sprite && r.sprite.is8fSheet)
+            ? (gallopT * 12.0 + r.phase)
             : (gallopT * 15 + r.phase);
-          // スプライト時は全体のグラグラ回転・上下跳ねを撤廃（4コマの脚・首・鞭の動きだけで爽快に演出）
+          // スプライト時は全体のグラグラ回転・上下跳ねを撤廃（8コマの滑らかな疾走アニメーションのみで爽快に演出）
           const bodyBob = r.sprite ? 0 : (Math.sin(cycle) * 5.5);
           const bodyPitch = r.sprite ? 0 : (Math.cos(cycle) * 0.045);
           const neckReach = Math.sin(cycle - 0.5) * 7;
@@ -5516,29 +5555,30 @@
           ctx2.fill();
 
           if (r.sprite) {
-            const drawW = 270;
-            const drawH = 180;
+            // 8コマ正方形コマ（512×512基準）をアスペクト比維持＆右向き反転で描画
+            const drawH = 225;
 
             ctx2.save();
-            // 前脚・後脚の独立ギャロップ動作（スローモーション＆フリーズにも完全連動）
-            drawAnimatedHorseSprite(ctx2, r.sprite, drawW, drawH, cycle, 0.54, 0.62);
+            drawAnimatedHorseSprite(ctx2, r.sprite, drawH, cycle, 0.46, 0.72);
 
-            // 鞍のゼッケン位置に枠色＆馬番を重ね描き
-            ctx2.save();
-            ctx2.translate(-18, -13);
-            ctx2.rotate(0.06);
-            ctx2.fillStyle = r.waku.hex;
-            ctx2.fillRect(-16, -11, 32, 22);
-            ctx2.strokeStyle = '#f9e596';
-            ctx2.lineWidth = 2;
-            ctx2.strokeRect(-16, -11, 32, 22);
+            // 通常馬は鞍位置に枠色＆馬番ゼッケンを重ね描き（カオス/ハリボテ枠は多様なシルエットを活かすため左端タグで識別）
+            if (!r.sprite.isJoke) {
+              ctx2.save();
+              ctx2.translate(-12, -16);
+              ctx2.rotate(0.04);
+              ctx2.fillStyle = r.waku.hex;
+              ctx2.fillRect(-15, -10, 30, 20);
+              ctx2.strokeStyle = '#f9e596';
+              ctx2.lineWidth = 2;
+              ctx2.strokeRect(-15, -10, 30, 20);
 
-            ctx2.fillStyle = r.waku.text;
-            ctx2.font = '900 15px sans-serif';
-            ctx2.textAlign = 'center';
-            ctx2.textBaseline = 'middle';
-            ctx2.fillText(String(r.num), 0, 1);
-            ctx2.restore();
+              ctx2.fillStyle = r.waku.text;
+              ctx2.font = '900 14px sans-serif';
+              ctx2.textAlign = 'center';
+              ctx2.textBaseline = 'middle';
+              ctx2.fillText(String(r.num), 0, 1);
+              ctx2.restore();
+            }
 
             ctx2.restore();
             ctx2.restore();
@@ -5779,7 +5819,7 @@
               tileIdx++;
             }
 
-            // 天候連動カラーフィルター＆手前のPOP馬・牛がくっきり浮かび上がるコントラスト調整
+            // 天候連動カラーフィルター＆手前の8コマ馬・カオスキャラがくっきり浮かび上がるコントラスト調整
             if (weather.id === 'cloudy') {
               pCtx.fillStyle = 'rgba(51, 65, 85, 0.28)';
               pCtx.fillRect(-10, -10, W + 20, H + 20);
